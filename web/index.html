@@ -1,0 +1,2277 @@
+<!doctype html>
+<html lang="en" data-theme="doom">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOOMBOT // forge control</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23040a08'/%3E%3Cpath d='M18 4 8 18h6l-1 10 10-15h-6z' fill='%233dff8f'/%3E%3C/svg%3E">
+<style>
+:root, [data-theme="doom"] {
+  --bg:#03070a; --bg2:#060d0e; --panel:#081211; --panel2:#0b1817; --panel3:#0f2220;
+  --border:#14332b; --border2:#215a48; --line:#0e2420;
+  --text:#d9fbe9; --muted:#7aa595; --dim:#4a6f62;
+  --accent:#3dff8f; --accent2:#22d3ee; --accent-ink:#02130a; --accent-soft:rgba(61,255,143,.12);
+  --ok:#3dff8f; --warn:#ffd166; --err:#ff5468; --info:#4cc9ff; --lock:#ffb454; --inv:#ff5468;
+  --glow:0 0 16px rgba(61,255,143,.35); --glow-a:rgba(61,255,143,.10); --glow-b:rgba(34,211,238,.08);
+  --grid:rgba(61,255,143,.035); --shadow:0 18px 50px rgba(0,0,0,.55);
+}
+[data-theme="blood"] {
+  --bg:#0a0304; --bg2:#120608; --panel:#150709; --panel2:#1c0a0d; --panel3:#2a1014;
+  --border:#3d141b; --border2:#6e2430; --line:#2a0f13;
+  --text:#ffe3e5; --muted:#b58088; --dim:#7d4b53;
+  --accent:#ff3b5c; --accent2:#ff9a3d; --accent-ink:#160204; --accent-soft:rgba(255,59,92,.13);
+  --ok:#5dff9a; --warn:#ffd166; --err:#ff5468; --info:#ff9a3d; --lock:#ffb454; --inv:#ff5468;
+  --glow:0 0 16px rgba(255,59,92,.4); --glow-a:rgba(255,59,92,.12); --glow-b:rgba(255,154,61,.07);
+  --grid:rgba(255,59,92,.04); --shadow:0 18px 50px rgba(0,0,0,.6);
+}
+[data-theme="ice"] {
+  --bg:#020610; --bg2:#040b18; --panel:#06101f; --panel2:#0a182c; --panel3:#0e2238;
+  --border:#133252; --border2:#1f5a8a; --line:#0c2036;
+  --text:#dcefff; --muted:#7da3c4; --dim:#4a6c8c;
+  --accent:#4fd8ff; --accent2:#7c8cff; --accent-ink:#02121c; --accent-soft:rgba(79,216,255,.13);
+  --ok:#4fd8ff; --warn:#ffd166; --err:#ff5d7a; --info:#7c8cff; --lock:#ffb454; --inv:#ff5d7a;
+  --glow:0 0 16px rgba(79,216,255,.4); --glow-a:rgba(79,216,255,.11); --glow-b:rgba(124,140,255,.09);
+  --grid:rgba(79,216,255,.035); --shadow:0 18px 50px rgba(0,0,0,.6);
+}
+[data-theme="violet"] {
+  --bg:#07030d; --bg2:#0d0617; --panel:#11081d; --panel2:#190d2a; --panel3:#241339;
+  --border:#2f1b4d; --border2:#5b338f; --line:#20112f;
+  --text:#f0e2ff; --muted:#a88cc4; --dim:#6c5488;
+  --accent:#c084fc; --accent2:#f472b6; --accent-ink:#150420; --accent-soft:rgba(192,132,252,.14);
+  --ok:#5dffb0; --warn:#ffd166; --err:#ff5468; --info:#f472b6; --lock:#ffb454; --inv:#ff5468;
+  --glow:0 0 16px rgba(192,132,252,.42); --glow-a:rgba(192,132,252,.12); --glow-b:rgba(244,114,182,.08);
+  --grid:rgba(192,132,252,.04); --shadow:0 18px 50px rgba(0,0,0,.62);
+}
+[data-theme="amber"] {
+  --bg:#0a0602; --bg2:#120c04; --panel:#150e05; --panel2:#1d1408; --panel3:#2b1e0c;
+  --border:#3f2c10; --border2:#7a5417; --line:#2a1c0a;
+  --text:#ffedc9; --muted:#b8935a; --dim:#7e6238;
+  --accent:#ffb000; --accent2:#ff7a00; --accent-ink:#170e00; --accent-soft:rgba(255,176,0,.13);
+  --ok:#8bff6a; --warn:#ffd166; --err:#ff5e4d; --info:#ffb000; --lock:#ffb454; --inv:#ff5e4d;
+  --glow:0 0 16px rgba(255,176,0,.38); --glow-a:rgba(255,176,0,.11); --glow-b:rgba(255,122,0,.07);
+  --grid:rgba(255,176,0,.04); --shadow:0 18px 50px rgba(0,0,0,.6);
+}
+[data-theme="daylight"] {
+  --bg:#eef2f0; --bg2:#f7faf8; --panel:#ffffff; --panel2:#f1f5f3; --panel3:#e6ede9;
+  --border:#c9d7d0; --border2:#93b3a6; --line:#dfe8e3;
+  --text:#0f1e18; --muted:#48645a; --dim:#77938a;
+  --accent:#0b9a63; --accent2:#0b7fae; --accent-ink:#ffffff; --accent-soft:rgba(11,154,99,.12);
+  --ok:#0b9a63; --warn:#a86a00; --err:#c9273e; --info:#0b7fae; --lock:#a86a00; --inv:#c9273e;
+  --glow:0 0 12px rgba(11,154,99,.25); --glow-a:rgba(11,154,99,.07); --glow-b:rgba(11,127,174,.06);
+  --grid:rgba(0,0,0,.03); --shadow:0 14px 36px rgba(20,40,32,.14);
+}
+* { box-sizing:border-box; }
+html, body { margin:0; padding:0; min-height:100%; }
+body {
+  background:var(--bg); color:var(--text);
+  font-family:"JetBrains Mono","Cascadia Code","Fira Code",Consolas,"SF Mono",ui-monospace,monospace;
+  font-size:13px; line-height:1.45; overflow-x:hidden; -webkit-font-smoothing:antialiased;
+}
+body::before {
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(1100px 620px at 88% -12%, var(--glow-a), transparent 62%),
+    radial-gradient(900px 520px at -8% 112%, var(--glow-b), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 39px, var(--grid) 39px 40px),
+    repeating-linear-gradient(90deg, transparent 0 39px, var(--grid) 39px 40px);
+}
+::selection { background:var(--accent); color:var(--accent-ink); }
+*::-webkit-scrollbar { width:9px; height:9px; }
+*::-webkit-scrollbar-track { background:transparent; }
+*::-webkit-scrollbar-thumb { background:var(--border2); border-radius:6px; border:2px solid transparent; background-clip:content-box; }
+*::-webkit-scrollbar-thumb:hover { background:var(--accent); background-clip:content-box; }
+a { color:var(--accent2); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.hidden { display:none !important; }
+.mono { font-family:inherit; }
+.muted { color:var(--muted); }
+.dim { color:var(--dim); }
+.ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); } .info { color:var(--info); }
+.wrap-any { overflow-wrap:anywhere; word-break:break-word; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position:sticky; top:0; z-index:40; height:56px; display:flex; align-items:center; gap:14px;
+  padding:0 18px; background:color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--border);
+}
+.brand { display:flex; align-items:center; gap:10px; user-select:none; white-space:nowrap; }
+.brand-mark { width:28px; height:28px; display:grid; place-items:center; border:1px solid var(--accent); border-radius:5px;
+  background:var(--accent-soft); color:var(--accent); box-shadow:var(--glow); }
+.brand-mark svg { width:16px; height:16px; }
+.brand-name { font-size:17px; font-weight:800; letter-spacing:3px; color:var(--text); }
+.brand-name b { color:var(--accent); font-weight:800; text-shadow:0 0 14px var(--accent-soft); }
+.brand-ver { font-size:10px; color:var(--dim); border:1px solid var(--border); border-radius:3px; padding:1px 5px; letter-spacing:1px; }
+.top-spacer { flex:1; }
+.top-chip {
+  display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 11px; border-radius:4px;
+  border:1px solid var(--border); background:var(--panel); font-size:10.5px; letter-spacing:1.1px;
+  text-transform:uppercase; font-weight:700; white-space:nowrap;
+}
+.top-chip .dot { width:7px; height:7px; border-radius:50%; background:var(--dim); }
+.top-chip.live .dot { background:var(--ok); box-shadow:0 0 9px var(--ok); animation:pulse 1.8s infinite; }
+.top-chip.polling .dot { background:var(--warn); }
+.top-chip.down .dot { background:var(--err); }
+.top-chip.s-idle { color:var(--muted); }
+.top-chip.s-running { color:var(--accent); border-color:var(--border2); }
+.top-chip.s-running .dot { background:var(--accent); box-shadow:0 0 9px var(--accent); animation:pulse 1.1s infinite; }
+.top-chip.s-stopping, .top-chip.s-tool { color:var(--warn); border-color:var(--warn); }
+.top-chip.s-stopping .dot, .top-chip.s-tool .dot { background:var(--warn); animation:pulse 1.1s infinite; }
+.top-chip.s-finished { color:var(--info); }
+.top-chip.s-finished .dot { background:var(--info); }
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+.top-clock { font-size:11.5px; color:var(--muted); letter-spacing:1px; min-width:64px; text-align:right; }
+.theme-wrap { display:flex; align-items:center; gap:6px; }
+.theme-wrap label { font-size:10px; color:var(--dim); letter-spacing:1px; text-transform:uppercase; }
+select, input[type=text], input[type=number], input[type=search] {
+  font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--border);
+  border-radius:4px; padding:7px 9px; outline:none; transition:border-color .15s, box-shadow .15s;
+}
+select:focus, input:focus { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+select { cursor:pointer; padding-right:24px; }
+input[type=number]::-webkit-inner-spin-button { opacity:.35; }
+#count-input { appearance:textfield; -moz-appearance:textfield; }
+#count-input::-webkit-inner-spin-button, #count-input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+
+/* ---------- shell / sidebar ---------- */
+.shell { position:relative; z-index:1; display:flex; min-height:calc(100vh - 56px); }
+.sidebar {
+  width:196px; flex:0 0 196px; position:sticky; top:56px; align-self:flex-start; height:calc(100vh - 56px);
+  display:flex; flex-direction:column; gap:4px; padding:16px 10px; border-right:1px solid var(--border);
+  background:color-mix(in srgb, var(--bg2) 70%, transparent);
+}
+.nav-btn {
+  display:flex; align-items:center; gap:10px; width:100%; padding:10px 11px; border:1px solid transparent;
+  border-left:2px solid transparent; background:transparent; color:var(--muted); font:inherit; font-size:12px;
+  letter-spacing:1.4px; text-transform:uppercase; font-weight:700; cursor:pointer; border-radius:0 5px 5px 0;
+  transition:all .14s; text-align:left;
+}
+.nav-btn svg { width:16px; height:16px; flex:0 0 16px; }
+.nav-btn:hover { color:var(--text); background:var(--panel); }
+.nav-btn.active { color:var(--accent); background:linear-gradient(90deg, var(--accent-soft), transparent 85%);
+  border-left-color:var(--accent); text-shadow:0 0 12px var(--accent-soft); }
+.nav-btn .nav-badge { margin-left:auto; font-size:10px; padding:1px 6px; border-radius:3px; background:var(--panel3);
+  color:var(--muted); border:1px solid var(--border); letter-spacing:.5px; }
+.nav-btn .nav-badge.hot { color:var(--err); border-color:var(--err); }
+.side-foot { margin-top:auto; padding:12px 8px 4px; border-top:1px solid var(--line); font-size:10.5px; color:var(--dim); line-height:1.7; }
+.side-foot b { color:var(--muted); font-weight:600; }
+.side-legend { display:flex; flex-direction:column; gap:3px; margin-top:8px; }
+.side-legend span { display:flex; gap:6px; align-items:center; }
+.side-legend i { width:6px; height:6px; border-radius:50%; display:inline-block; }
+
+.main { flex:1; min-width:0; padding:18px 22px 70px; max-width:1680px; }
+.view { display:none; animation:fadein .18s ease; }
+.view.active { display:block; }
+@keyframes fadein { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+.view-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+.view-title { font-size:19px; font-weight:800; letter-spacing:2.5px; text-transform:uppercase; margin:0; }
+.view-title span { color:var(--accent); }
+.view-sub { color:var(--muted); font-size:11.5px; margin-top:3px; letter-spacing:.3px; }
+
+/* ---------- panels ---------- */
+.panel { background:linear-gradient(180deg, var(--panel), var(--bg2)); border:1px solid var(--border); border-radius:8px; box-shadow:var(--shadow); min-width:0; }
+.panel-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 14px; border-bottom:1px solid var(--line); }
+.panel-title { font-size:11px; letter-spacing:1.8px; text-transform:uppercase; font-weight:800; color:var(--muted); display:flex; align-items:center; gap:8px; }
+.panel-title::before { content:""; width:7px; height:7px; background:var(--accent); box-shadow:var(--glow); display:inline-block; transform:rotate(45deg); }
+.panel-body { padding:14px; }
+.panel-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.grid { display:grid; gap:14px; }
+.g-2 { grid-template-columns:repeat(2, minmax(0,1fr)); }
+.g-3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.g-4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+.row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+/* ---------- buttons ---------- */
+.btn {
+  font:inherit; font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:8px 14px; border-radius:4px;
+  border:1px solid var(--border2); background:var(--panel2); color:var(--text); transition:all .14s; white-space:nowrap;
+}
+.btn svg { width:14px; height:14px; }
+.btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); box-shadow:var(--glow); }
+.btn:active:not(:disabled) { transform:translateY(1px); }
+.btn:disabled { opacity:.38; cursor:not-allowed; }
+.btn-sm { padding:5px 9px; font-size:10px; letter-spacing:.8px; }
+.btn-lg { padding:13px 20px; font-size:13px; letter-spacing:2px; }
+.btn-block { width:100%; }
+.btn-primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+.btn-primary:hover:not(:disabled) { color:var(--accent-ink); filter:brightness(1.12); box-shadow:0 0 26px var(--accent); }
+.btn-ghost { background:transparent; border-color:var(--border); color:var(--muted); }
+.btn-danger { background:rgba(255,84,104,.1); border-color:var(--err); color:var(--err); }
+.btn-danger:hover:not(:disabled) { background:var(--err); color:#fff; border-color:var(--err); box-shadow:0 0 20px rgba(255,84,104,.45); }
+.btn-warn { border-color:var(--warn); color:var(--warn); background:rgba(255,209,102,.08); }
+.btn-warn:hover:not(:disabled) { background:var(--warn); color:#1b1300; box-shadow:0 0 18px rgba(255,209,102,.4); }
+
+/* ---------- pills / tiles ---------- */
+.pill {
+  display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:3px; font-size:10px;
+  font-weight:800; letter-spacing:1px; text-transform:uppercase; border:1px solid var(--border); color:var(--muted);
+  background:var(--panel2); white-space:nowrap; line-height:1.55;
+}
+.p-valid { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 55%, transparent); background:color-mix(in srgb, var(--ok) 12%, transparent); }
+.p-locked { color:var(--lock); border-color:color-mix(in srgb, var(--lock) 55%, transparent); background:color-mix(in srgb, var(--lock) 12%, transparent); }
+.p-invalid { color:var(--inv); border-color:color-mix(in srgb, var(--inv) 55%, transparent); background:color-mix(in srgb, var(--inv) 12%, transparent); }
+.p-error { color:var(--err); border-color:color-mix(in srgb, var(--err) 55%, transparent); background:color-mix(in srgb, var(--err) 12%, transparent); }
+.p-active { color:var(--accent); border-color:color-mix(in srgb, var(--accent) 55%, transparent); background:var(--accent-soft); }
+.p-info { color:var(--info); border-color:color-mix(in srgb, var(--info) 55%, transparent); background:color-mix(in srgb, var(--info) 12%, transparent); }
+.p-warn { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 55%, transparent); background:color-mix(in srgb, var(--warn) 12%, transparent); }
+.p-stopped { color:var(--dim); border-color:var(--border); }
+
+.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)); gap:10px; }
+.tile { position:relative; padding:10px 12px 9px; background:var(--panel); border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+.tile::after { content:""; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--dim); opacity:.7; }
+.tile .t-label { font-size:9.5px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+.tile .t-val { font-size:23px; font-weight:800; line-height:1.2; margin-top:2px; font-variant-numeric:tabular-nums; }
+.tile .t-sub { font-size:10px; color:var(--dim); margin-top:1px; }
+.tile.t-valid::after { background:var(--ok); } .tile.t-valid .t-val { color:var(--ok); }
+.tile.t-locked::after { background:var(--lock); } .tile.t-locked .t-val { color:var(--lock); }
+.tile.t-invalid::after { background:var(--inv); } .tile.t-invalid .t-val { color:var(--inv); }
+.tile.t-error::after { background:var(--err); } .tile.t-error .t-val { color:var(--err); }
+.tile.t-active::after { background:var(--accent); } .tile.t-active .t-val { color:var(--accent); }
+.tile.t-info::after { background:var(--info); } .tile.t-info .t-val { color:var(--info); }
+.tile.t-warn::after { background:var(--warn); } .tile.t-warn .t-val { color:var(--warn); }
+.tile.t-click { cursor:pointer; transition:border-color .14s, transform .14s; }
+.tile.t-click:hover { border-color:var(--accent); transform:translateY(-1px); }
+.tile.t-click.sel { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent), var(--glow); }
+
+/* ---------- alerts ---------- */
+#alerts { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+.alert { display:flex; gap:11px; align-items:flex-start; padding:10px 13px; border-radius:6px; border:1px solid var(--border);
+  background:var(--panel); font-size:12px; }
+.alert .a-ico { flex:0 0 auto; font-weight:900; font-size:13px; line-height:1.35; letter-spacing:0; }
+.alert .a-body { flex:1; min-width:0; }
+.alert .a-title { font-weight:800; letter-spacing:.6px; }
+.alert .a-detail { color:var(--muted); font-size:11.5px; margin-top:1px; overflow-wrap:anywhere; }
+.alert .a-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
+.alert.a-error { border-color:var(--err); background:linear-gradient(90deg, rgba(255,84,104,.16), var(--panel) 70%); }
+.alert.a-error .a-ico, .alert.a-error .a-title { color:var(--err); }
+.alert.a-warn { border-color:var(--warn); background:linear-gradient(90deg, rgba(255,209,102,.10), var(--panel) 70%); }
+.alert.a-warn .a-ico, .alert.a-warn .a-title { color:var(--warn); }
+.alert.a-info { border-color:var(--border2); }
+.alert.a-info .a-ico, .alert.a-info .a-title { color:var(--info); }
+
+/* ---------- forge: launch + plan ---------- */
+.forge-top { display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,1fr); gap:14px; margin-bottom:14px; }
+.count-box { display:flex; flex-direction:column; gap:11px; }
+.count-label { font-size:10.5px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+.count-row { display:flex; align-items:stretch; gap:8px; }
+.count-stepper { display:flex; align-items:stretch; flex:1; min-width:0; }
+.count-stepper button { width:44px; font:inherit; font-size:19px; font-weight:800; color:var(--accent); background:var(--panel2);
+  border:1px solid var(--border2); cursor:pointer; transition:all .12s; }
+.count-stepper button:first-child { border-radius:5px 0 0 5px; border-right:none; }
+.count-stepper button:last-child { border-radius:0 5px 5px 0; border-left:none; }
+.count-stepper button:hover { background:var(--accent-soft); }
+#count-input { flex:1; min-width:0; width:100%; text-align:center; font-size:30px; font-weight:800; padding:8px 6px;
+  border-radius:0; border-left:none; border-right:none; color:var(--accent); background:var(--bg2); letter-spacing:1px;
+  font-variant-numeric:tabular-nums; }
+#count-input:focus { box-shadow:none; }
+.presets { display:flex; gap:6px; flex-wrap:wrap; }
+.preset-btn { font:inherit; font-size:11px; font-weight:800; padding:5px 12px; border-radius:4px; cursor:pointer;
+  border:1px solid var(--border); background:var(--panel2); color:var(--muted); letter-spacing:.8px; transition:all .12s; }
+.preset-btn:hover { border-color:var(--accent); color:var(--accent); }
+.preset-btn.sel { border-color:var(--accent); color:var(--accent-ink); background:var(--accent); box-shadow:var(--glow); }
+.launch-actions { display:flex; gap:10px; align-items:stretch; }
+.launch-actions .btn-primary { flex:1; }
+.launch-actions .btn-danger { flex:1; }
+.run-hint { font-size:11.5px; color:var(--muted); min-height:18px; }
+.run-hint b { color:var(--text); }
+.kbd-hint { color:var(--dim); font-size:10.5px; margin-top:2px; }
+.kbd { display:inline-block; border:1px solid var(--border); border-bottom-width:2px; border-radius:3px; padding:0 5px; font-size:10px; color:var(--muted); background:var(--panel2); }
+
+.plan-list { display:flex; flex-direction:column; }
+.plan-item { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:12px; }
+.plan-item:last-child { border-bottom:none; }
+.plan-k { color:var(--muted); white-space:nowrap; font-size:11px; letter-spacing:.5px; text-transform:uppercase; }
+.plan-v { text-align:right; font-weight:700; overflow-wrap:anywhere; }
+.plan-v .good { color:var(--ok); } .plan-v .bad { color:var(--err); } .plan-v .mid { color:var(--warn); }
+.plan-v small { font-weight:400; color:var(--dim); font-size:10.5px; }
+.pipeline { display:flex; flex-wrap:wrap; gap:5px; margin-top:11px; padding-top:11px; border-top:1px solid var(--line); }
+.pipe-step { display:inline-flex; align-items:center; gap:5px; font-size:10px; padding:3px 7px; border-radius:3px;
+  border:1px solid var(--border2); color:var(--text); background:var(--panel2); letter-spacing:.4px; white-space:nowrap; }
+.pipe-step b { color:var(--accent); font-size:9px; }
+.pipe-step.off { color:var(--dim); border-color:var(--border); border-style:dashed; text-decoration:line-through; text-decoration-color:var(--dim); }
+.pipe-step.off b { color:var(--dim); }
+
+/* ---------- forge: run stats ---------- */
+.run-panel { margin-bottom:14px; }
+.run-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.run-state { font-size:12px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; }
+.progress-wrap { margin:12px 0 4px; }
+.progress-track { position:relative; height:16px; border-radius:4px; background:var(--bg2); border:1px solid var(--border); overflow:hidden; }
+.progress-fill { height:100%; width:0%; background:linear-gradient(90deg, var(--accent2), var(--accent)); transition:width .35s ease;
+  box-shadow:0 0 18px var(--accent-soft); position:relative; }
+.progress-fill::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.14) 0 6px, transparent 6px 12px); }
+.progress-fill.indet { width:35% !important; animation:indet 1.3s linear infinite; }
+.progress-fill.done { background:linear-gradient(90deg, var(--info), var(--accent)); }
+.progress-fill.stopped { background:linear-gradient(90deg, #777, var(--muted)); }
+@keyframes indet { from { margin-left:-35%; } to { margin-left:100%; } }
+.progress-meta { display:flex; justify-content:space-between; gap:10px; font-size:11px; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
+.progress-meta b { color:var(--text); }
+.run-tiles { margin-top:10px; }
+.live-meta { display:flex; gap:8px; flex-wrap:wrap; margin-top:11px; }
+.meta-item { display:inline-flex; align-items:center; gap:6px; font-size:10.5px; color:var(--muted); border:1px solid var(--border);
+  border-radius:4px; padding:3px 8px; background:var(--panel2); letter-spacing:.4px; }
+.meta-item b { color:var(--text); font-variant-numeric:tabular-nums; }
+.summary-box { margin-top:11px; padding:9px 12px; border:1px solid var(--border2); border-radius:5px; background:var(--accent-soft);
+  font-size:12px; color:var(--text); overflow-wrap:anywhere; }
+.summary-box.fail { border-color:var(--err); background:rgba(255,84,104,.08); }
+
+/* ---------- forge: live accounts + log stream ---------- */
+.forge-grid { display:grid; grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr); gap:14px; align-items:start; }
+.acct-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(255px, 1fr)); gap:9px; padding:12px; max-height:640px; overflow:auto; }
+.acct-card { position:relative; border:1px solid var(--border); border-radius:6px; background:var(--panel); padding:8px 10px 8px 12px;
+  overflow:hidden; transition:border-color .2s, opacity .2s; }
+.acct-card.acct-new { animation:cardin .22s ease; }
+@keyframes cardin { from { opacity:0; transform:translateY(5px) scale(.985); } to { opacity:1; transform:none; } }
+.acct-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent); opacity:.9; }
+.acct-card.is-valid::before { background:var(--ok); } .acct-card.is-valid { border-color:color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.acct-card.is-locked::before { background:var(--lock); } .acct-card.is-locked { border-color:color-mix(in srgb, var(--lock) 45%, var(--border)); }
+.acct-card.is-invalid::before { background:var(--inv); } .acct-card.is-invalid { border-color:color-mix(in srgb, var(--inv) 40%, var(--border)); }
+.acct-card.is-error::before { background:var(--err); } .acct-card.is-error { border-color:color-mix(in srgb, var(--err) 45%, var(--border)); }
+.acct-card.is-stopped::before, .acct-card.is-done::before { background:var(--dim); } .acct-card.is-stopped, .acct-card.is-done { opacity:.72; }
+.acct-card.is-active::before { animation:pulse 1.2s infinite; }
+.acct-head { display:flex; align-items:center; gap:7px; }
+.acct-idx { font-weight:800; color:var(--accent); font-size:11.5px; letter-spacing:.5px; }
+.acct-time { margin-left:auto; font-size:10px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.acct-email { font-size:12px; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text); font-weight:600; }
+.acct-meta { font-size:10px; color:var(--muted); margin-top:2px; display:flex; gap:8px; flex-wrap:wrap; }
+.acct-stages { display:flex; gap:3px; flex-wrap:wrap; margin-top:6px; }
+.acct-chip { font-size:9px; padding:1px 5px; border-radius:2px; background:var(--panel3); color:var(--muted); border:1px solid var(--border); letter-spacing:.3px; }
+.acct-chip.cur { color:var(--accent); border-color:var(--border2); background:var(--accent-soft); }
+.acct-last { font-size:10px; color:var(--dim); margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:14px; }
+.acct-note { font-size:10px; color:var(--muted); margin-top:4px; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.grid-foot { padding:8px 12px; border-top:1px solid var(--line); font-size:10.5px; color:var(--dim); }
+
+/* ---------- console / log lines ---------- */
+.console { background:#020504; color:#b9f5d4; font-family:inherit; font-size:11.5px; line-height:1.55; overflow:auto; padding:8px 0;
+  border-radius:0 0 7px 7px; }
+.console-fill { height:520px; }
+.console-tall { height:calc(100vh - 300px); min-height:320px; border-radius:0 0 7px 7px; }
+.console-mid { height:230px; border-radius:0 0 7px 7px; }
+.ln { display:flex; gap:8px; padding:0 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.ln:hover { background:rgba(255,255,255,.045); }
+.ln-ts { color:#4d6f61; flex:0 0 auto; }
+.ln-tag { flex:0 0 36px; font-weight:800; text-transform:uppercase; font-size:10px; padding-top:1px; }
+.ln-thr { flex:0 0 auto; color:#6aa892; max-width:96px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ln-msg { flex:1; min-width:0; }
+.ln.t-ok .ln-tag { color:#3dff8f; } .ln.t-ok .ln-msg { color:#d7ffe8; }
+.ln.t-warn .ln-tag { color:#ffd166; } .ln.t-warn .ln-msg { color:#ffe9b3; }
+.ln.t-err .ln-tag { color:#ff5468; } .ln.t-err .ln-msg { color:#ffc2c9; }
+.ln.t-info .ln-tag { color:#4cc9ff; }
+.ln.t-dbg .ln-tag, .ln.t-dbg .ln-msg { color:#5f8a7a; }
+.console-empty { padding:22px 14px; color:#4d6f61; font-size:11.5px; text-align:center; }
+.console-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.console-bar input[type=search] { padding:4px 8px; font-size:11px; min-width:140px; flex:1; max-width:260px; }
+.console-bar select { padding:4px 22px 4px 8px; font-size:11px; }
+.chk { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; color:var(--muted); cursor:pointer; user-select:none; letter-spacing:.4px; }
+.chk input { accent-color:var(--accent); }
+
+/* ---------- tables ---------- */
+.table-wrap { overflow:auto; max-height:calc(100vh - 330px); min-height:200px; border-radius:0 0 7px 7px; }
+.table-wrap.tall { max-height:none; }
+table.data { width:100%; border-collapse:collapse; font-size:11.8px; }
+table.data th { position:sticky; top:0; z-index:2; text-align:left; padding:8px 11px; background:var(--panel2); color:var(--muted);
+  font-size:9.8px; letter-spacing:1.3px; text-transform:uppercase; border-bottom:1px solid var(--border); white-space:nowrap; font-weight:800; }
+table.data td { padding:7px 11px; border-bottom:1px solid var(--line); vertical-align:top; }
+table.data tbody tr { transition:background .1s; }
+table.data tbody tr:hover { background:var(--accent-soft); }
+table.data tbody tr.clickable { cursor:pointer; }
+table.data td.note-cell { min-width:250px; max-width:440px; color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+table.data td.nowrap { white-space:nowrap; }
+#hist-table { min-width:1060px; }
+#hist-body td:nth-child(3) { min-width:180px; max-width:250px; }
+#hist-body td:nth-child(4) { max-width:190px; white-space:normal; }
+.b-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; background:var(--dim); }
+.b-valid { background:var(--ok); box-shadow:0 0 7px var(--ok); } .b-locked { background:var(--lock); }
+.b-invalid { background:var(--inv); } .b-error { background:var(--err); }
+.empty { padding:34px 16px; text-align:center; color:var(--dim); font-size:12px; }
+.empty b { display:block; color:var(--muted); font-size:13px; letter-spacing:1px; text-transform:uppercase; margin-bottom:4px; }
+
+/* ---------- modal / toasts ---------- */
+.modal-backdrop { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.68); backdrop-filter:blur(3px);
+  display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal { width:min(760px, 100%); max-height:86vh; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--border2);
+  border-radius:9px; box-shadow:0 30px 90px rgba(0,0,0,.7), var(--glow); animation:cardin .16s ease; }
+.modal-head { display:flex; align-items:center; gap:10px; padding:12px 15px; border-bottom:1px solid var(--line); }
+.modal-head h3 { margin:0; font-size:13px; letter-spacing:1.4px; text-transform:uppercase; }
+.modal-head .x { margin-left:auto; }
+.modal-body { padding:14px 15px; overflow:auto; }
+.kv-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px 16px; }
+.kv { display:flex; flex-direction:column; gap:2px; min-width:0; padding:6px 0; border-bottom:1px dashed var(--line); }
+.kv .k { font-size:9.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--dim); font-weight:700; }
+.kv .v { font-size:12px; overflow-wrap:anywhere; display:flex; align-items:flex-start; gap:6px; }
+.kv .v span { flex:1; min-width:0; }
+.kv.wide { grid-column:1 / -1; }
+.copy-btn { border:1px solid var(--border); background:var(--panel2); color:var(--muted); font:inherit; font-size:9px;
+  padding:1px 6px; border-radius:3px; cursor:pointer; letter-spacing:.6px; text-transform:uppercase; flex:0 0 auto; }
+.copy-btn:hover { border-color:var(--accent); color:var(--accent); }
+#toasts { position:fixed; right:16px; bottom:16px; z-index:100; display:flex; flex-direction:column; gap:8px; align-items:flex-end; max-width:min(430px, 92vw); }
+.toast { padding:10px 14px; border-radius:6px; border:1px solid var(--border2); background:var(--panel); box-shadow:var(--shadow);
+  font-size:12px; animation:toastin .2s ease; overflow-wrap:anywhere; border-left:3px solid var(--accent); }
+.toast.err { border-left-color:var(--err); } .toast.warn { border-left-color:var(--warn); } .toast.info { border-left-color:var(--info); }
+.toast.out { opacity:0; transform:translateX(10px); transition:all .25s ease; }
+@keyframes toastin { from { opacity:0; transform:translateX(14px); } to { opacity:1; transform:none; } }
+
+/* ---------- tools / config / proxies ---------- */
+.tool-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(255px, 1fr)); gap:12px; }
+.tool-card { display:flex; flex-direction:column; gap:8px; padding:13px; background:var(--panel); border:1px solid var(--border); border-radius:7px; }
+.tool-card h4 { margin:0; font-size:12px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text); display:flex; align-items:center; gap:7px; }
+.tool-card h4 i { width:7px; height:7px; background:var(--accent2); display:inline-block; transform:rotate(45deg); }
+.tool-card p { margin:0; font-size:11.3px; color:var(--muted); min-height:32px; }
+.tool-card .tool-args { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+.tool-card .tool-args label { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.8px; }
+.tool-card input[type=number] { width:74px; padding:5px 7px; }
+.tool-card input[type=text] { flex:1; min-width:120px; padding:5px 8px; font-size:11.5px; }
+.tool-card .btn { margin-top:auto; }
+.tool-status { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); }
+.spinner { width:13px; height:13px; border:2px solid var(--border2); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.cfg-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:12px; }
+.cfg-group { background:var(--panel); border:1px solid var(--border); border-radius:7px; overflow:hidden; }
+.cfg-group h4 { margin:0; padding:9px 12px; font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:var(--accent);
+  background:var(--panel2); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:7px; }
+.cfg-group h4 span { color:var(--dim); }
+.cfg-row { display:flex; justify-content:space-between; gap:12px; padding:5px 12px; border-bottom:1px dashed var(--line); font-size:11.3px; }
+.cfg-row:last-child { border-bottom:none; }
+.cfg-row .k { color:var(--muted); letter-spacing:.3px; }
+.cfg-row .v { color:var(--text); font-weight:700; text-align:right; overflow-wrap:anywhere; }
+.cfg-row .v.empty { color:var(--dim); font-weight:400; }
+.cfg-row .v.on { color:var(--ok); } .cfg-row .v.off { color:var(--dim); }
+.hint-box { padding:11px 13px; border:1px dashed var(--border2); border-radius:6px; font-size:11.5px; color:var(--muted); background:var(--panel); }
+.hint-box code { color:var(--accent); background:var(--bg2); padding:1px 5px; border-radius:3px; border:1px solid var(--border); }
+.hint-box b { color:var(--text); }
+.fill-bar { height:5px; border-radius:3px; background:var(--bg2); overflow:hidden; border:1px solid var(--border); margin-top:5px; }
+.fill-bar i { display:block; height:100%; background:var(--accent); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+  .forge-grid { grid-template-columns:1fr; }
+  .console-fill { height:360px; }
+  .acct-grid { max-height:460px; }
+}
+@media (max-width: 900px) {
+  .forge-top { grid-template-columns:1fr; }
+  .g-3, .g-4 { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .sidebar { width:74px; flex:0 0 74px; padding:12px 6px; }
+  .nav-btn { justify-content:center; padding:11px 6px; }
+  .nav-btn .nav-label, .nav-btn .nav-badge, .side-foot { display:none; }
+  .main { padding:14px 12px 60px; }
+  .top-clock, .brand-ver, .theme-wrap label { display:none; }
+}
+@media (max-width: 620px) {
+  .g-2, .g-3, .g-4 { grid-template-columns:1fr; }
+  .kv-grid { grid-template-columns:1fr; }
+  .topbar { gap:8px; padding:0 10px; }
+  .brand-name { font-size:14px; letter-spacing:2px; }
+  .top-chip { padding:0 8px; font-size:9.5px; }
+  #count-input { font-size:24px; }
+  .sidebar { width:58px; flex:0 0 58px; }
+  .acct-grid { grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.001s !important; transition-duration:.001s !important; }
+}
+
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+    </span>
+    <span class="brand-name">DOOM<b>BOT</b></span>
+    <span class="brand-ver">v__VERSION__</span>
+  </div>
+  <div class="top-spacer"></div>
+  <div id="status-chip" class="top-chip s-idle" title="Engine state"><span class="dot"></span><span id="status-text">idle</span></div>
+  <div id="conn-chip" class="top-chip down" title="Live event stream"><span class="dot"></span><span id="conn-text">linking</span></div>
+  <div class="theme-wrap">
+    <label for="theme-select">theme</label>
+    <select id="theme-select" title="Switch theme">
+      <option value="doom">Doom</option>
+      <option value="blood">Blood</option>
+      <option value="ice">Ice</option>
+      <option value="violet">Violet</option>
+      <option value="amber">Amber</option>
+      <option value="daylight">Daylight</option>
+    </select>
+  </div>
+  <div id="top-clock" class="top-clock">--:--:--</div>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <button class="nav-btn active" data-view="forge" type="button" title="Forge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+      <span class="nav-label">Forge</span><span class="nav-badge" id="nav-forge-badge">idle</span>
+    </button>
+    <button class="nav-btn" data-view="accounts" type="button" title="Accounts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20v-1.6A4.4 4.4 0 0 1 6.9 14h4.2a4.4 4.4 0 0 1 4.4 4.4V20"/><path d="M16 4.9a3.4 3.4 0 0 1 0 6.2M18 14.2a4.4 4.4 0 0 1 3.5 4.3V20"/></svg>
+      <span class="nav-label">Accounts</span><span class="nav-badge" id="nav-accounts-badge">0</span>
+    </button>
+    <button class="nav-btn" data-view="proxies" type="button" title="Proxies">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4.2 5.6 4.2 9s-1.4 6.4-4.2 9c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3z"/></svg>
+      <span class="nav-label">Proxies</span><span class="nav-badge" id="nav-proxies-badge">0/0</span>
+    </button>
+    <button class="nav-btn" data-view="tools" type="button" title="Tools">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-2.4z"/></svg>
+      <span class="nav-label">Tools</span>
+    </button>
+    <button class="nav-btn" data-view="config" type="button" title="Config">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+      <span class="nav-label">Config</span><span class="nav-badge" id="nav-config-badge">ok</span>
+    </button>
+    <button class="nav-btn" data-view="logs" type="button" title="Logs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3.5 2.5L7 14M12.5 14H17"/></svg>
+      <span class="nav-label">Logs</span><span class="nav-badge" id="nav-logs-badge">0</span>
+    </button>
+    <div class="side-foot">
+      <div>engine <b>doombot</b> v__VERSION__</div>
+      <div>task <b id="side-task">none</b></div>
+      <div>run <b id="side-run">-</b></div>
+      <div class="side-legend">
+        <span><i style="background:var(--ok)"></i>valid</span>
+        <span><i style="background:var(--lock)"></i>locked</span>
+        <span><i style="background:var(--inv)"></i>invalid</span>
+        <span><i style="background:var(--err)"></i>error</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="alerts"></div>
+
+    <!-- ============ FORGE ============ -->
+    <section id="view-forge" class="view active">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">The <span>Forge</span></h1>
+          <div class="view-sub">Pick how many accounts to forge, review the plan, then light it up. Everything streams live below.</div>
+        </div>
+        <div class="panel-tools">
+          <button class="btn btn-sm" id="btn-flush-log" type="button" title="Scroll the live log to the newest line">Jump to latest</button>
+        </div>
+      </div>
+
+      <div class="forge-top">
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Launch control</div>
+            <div class="row"><span class="pill p-info" id="launch-cfg-count">cfg 27</span></div>
+          </div>
+          <div class="panel-body count-box">
+            <div class="count-label">How many accounts to forge?</div>
+            <div class="count-row">
+              <div class="count-stepper">
+                <button type="button" id="count-dec" title="Decrease (-)">−</button>
+                <input id="count-input" type="number" min="0" step="1" value="27" aria-label="Account count (0 = unlimited)">
+                <button type="button" id="count-inc" title="Increase (+)">+</button>
+              </div>
+            </div>
+            <div class="presets" id="presets">
+              <button class="preset-btn" data-count="1" type="button">1</button>
+              <button class="preset-btn" data-count="5" type="button">5</button>
+              <button class="preset-btn" data-count="10" type="button">10</button>
+              <button class="preset-btn" data-count="27" type="button">27</button>
+              <button class="preset-btn" data-count="50" type="button">50</button>
+              <button class="preset-btn" data-count="0" type="button" title="0 = unlimited until stopped">∞ unlimited</button>
+            </div>
+            <div class="launch-actions">
+              <button class="btn btn-primary btn-lg" id="btn-start" type="button">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>
+                <span id="btn-start-label">Start forge</span>
+              </button>
+              <button class="btn btn-danger btn-lg hidden" id="btn-stop" type="button">
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>
+                <span id="btn-stop-label">Stop</span>
+              </button>
+            </div>
+            <div class="run-hint" id="run-hint">Loading engine state...</div>
+            <div class="kbd-hint"><span class="kbd">Enter</span> in the count box starts the forge · <span class="kbd">Esc</span> closes dialogs</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Plan preview</div>
+            <span class="pill" id="plan-verdict">waiting</span>
+          </div>
+          <div class="panel-body">
+            <div class="plan-list" id="plan-list"></div>
+            <div class="pipeline" id="plan-pipeline"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel run-panel" id="run-panel" style="display:none">
+        <div class="panel-head">
+          <div class="panel-title">Live run</div>
+          <div class="run-head">
+            <span class="pill" id="run-id-tag">run #0</span>
+            <span class="run-state" id="run-state">idle</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="progress-wrap">
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="progress-meta">
+              <span id="progress-text">0 / 0</span>
+              <span id="progress-pct">0%</span>
+              <span id="progress-extra"></span>
+            </div>
+          </div>
+          <div class="tiles run-tiles">
+            <div class="tile t-valid"><div class="t-label">Valid</div><div class="t-val" id="rs-valid">0</div><div class="t-sub">token works</div></div>
+            <div class="tile t-locked"><div class="t-label">Locked</div><div class="t-val" id="rs-locked">0</div><div class="t-sub">needs phone / recovery</div></div>
+            <div class="tile t-invalid"><div class="t-label">Invalid</div><div class="t-val" id="rs-invalid">0</div><div class="t-sub">dead real token</div></div>
+            <div class="tile t-error"><div class="t-label">Errors</div><div class="t-val" id="rs-error">0</div><div class="t-sub">no account created</div></div>
+            <div class="tile t-active"><div class="t-label">In flight</div><div class="t-val" id="rs-active">0</div><div class="t-sub">accounts now</div></div>
+            <div class="tile t-warn"><div class="t-label">Retrying</div><div class="t-val" id="rs-retry">0</div><div class="t-sub">warn events</div></div>
+            <div class="tile t-info"><div class="t-label">Rate</div><div class="t-val" id="rs-rate">0.0</div><div class="t-sub">accounts / min</div></div>
+            <div class="tile t-info"><div class="t-label">Elapsed</div><div class="t-val" id="rs-elapsed" style="font-size:19px">0s</div><div class="t-sub">since start</div></div>
+            <div class="tile t-info"><div class="t-label">ETA</div><div class="t-val" id="rs-eta" style="font-size:19px">-</div><div class="t-sub">at current rate</div></div>
+          </div>
+          <div class="live-meta">
+            <span class="meta-item">target <b id="rm-count">-</b></span>
+            <span class="meta-item">solver <b id="rm-solver">-</b></span>
+            <span class="meta-item">solver slots <b id="rm-inflight">-</b></span>
+            <span class="meta-item">admission <b id="rm-target">-</b></span>
+            <span class="meta-item">done <b id="rm-done">0</b></span>
+            <span class="meta-item">remaining <b id="rm-remaining">-</b></span>
+          </div>
+          <div class="summary-box hidden" id="run-summary"></div>
+        </div>
+      </div>
+
+      <div class="forge-grid">
+        <div class="panel" id="live-acct-panel">
+          <div class="panel-head">
+            <div class="panel-title">Live accounts <span class="pill" id="live-acct-count">0</span></div>
+            <div class="row muted" style="font-size:10.5px">stage pipeline streams here as workers run</div>
+          </div>
+          <div class="acct-grid" id="live-accounts">
+            <div class="empty" style="grid-column:1/-1"><b>No accounts in flight</b>Set a count and press Start forge. Each account shows up here the moment a worker picks it up.</div>
+          </div>
+          <div class="grid-foot" id="live-acct-foot">waiting for a run</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Live log</div>
+            <div class="console-bar">
+              <select id="forge-log-tag" title="Filter by tag">
+                <option value="">all tags</option><option value="ok">ok</option><option value="warn">warn</option>
+                <option value="err">err</option><option value="info">info</option><option value="dbg">dbg</option>
+              </select>
+              <label class="chk"><input type="checkbox" id="forge-log-autoscroll" checked>follow</label>
+              <button class="btn btn-sm btn-ghost" id="forge-log-clear" type="button" title="Clear this view only">clear</button>
+            </div>
+          </div>
+          <div class="console console-fill" id="forge-log"><div class="console-empty">log stream idle</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ACCOUNTS ============ -->
+    <section id="view-accounts" class="view">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Account <span>ledger</span></h1>
+          <div class="view-sub">Every row in output/accounts.jsonl, newest first. Click any row for the full record, token, proxy and fingerprint.</div>
+        </div>
+        <div class="panel-tools">
+          <button class="btn btn-sm" id="hist-refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="tiles" id="acc-tiles" style="margin-bottom:13px">
+        <div class="tile t-click sel" data-filter="all"><div class="t-label">All rows</div><div class="t-val" id="ah-all">0</div><div class="t-sub">history total</div></div>
+        <div class="tile t-click t-valid" data-filter="valid"><div class="t-label">Valid</div><div class="t-val" id="ah-valid">0</div><div class="t-sub" id="ah-valid-sub">-</div></div>
+        <div class="tile t-click t-locked" data-filter="locked"><div class="t-label">Locked</div><div class="t-val" id="ah-locked">0</div><div class="t-sub" id="ah-locked-sub">-</div></div>
+        <div class="tile t-click t-invalid" data-filter="invalid"><div class="t-label">Invalid</div><div class="t-val" id="ah-invalid">0</div><div class="t-sub" id="ah-invalid-sub">-</div></div>
+        <div class="tile t-click t-error" data-filter="error"><div class="t-label">Errors</div><div class="t-val" id="ah-error">0</div><div class="t-sub" id="ah-error-sub">-</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Records <span class="pill" id="hist-meta">-</span></div>
+          <div class="panel-tools">
+            <input type="search" id="hist-search" placeholder="search email, username, note, proxy..." style="min-width:220px">
+            <select id="hist-limit" title="Rows to load">
+              <option value="100">100 rows</option><option value="300" selected>300 rows</option>
+              <option value="1000">1000 rows</option><option value="5000">all (5000)</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="hist-table">
+            <thead><tr><th>Time</th><th>Bucket</th><th>Email / username</th><th>Stage</th><th>Discord</th><th>Proxy</th><th>Note</th></tr></thead>
+            <tbody id="hist-body"><tr><td colspan="7"><div class="empty">loading...</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PROXIES ============ -->
+    <section id="view-proxies" class="view">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Proxy <span>pool</span></h1>
+          <div class="view-sub">Exits come from input/proxies.txt. The pool dedupes lines into sessions, checks health, and skips dead exits at runtime.</div>
+        </div>
+        <div class="panel-tools">
+          <button class="btn btn-sm btn-warn" id="btn-check-proxies" type="button">Test proxies now</button>
+          <button class="btn btn-sm" id="pr-refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="tiles" style="margin-bottom:13px">
+        <div class="tile t-info"><div class="t-label">Lines</div><div class="t-val" id="pr-lines">0</div><div class="t-sub" id="pr-unique">0 unique</div></div>
+        <div class="tile t-info"><div class="t-label">Sessions</div><div class="t-val" id="pr-sessions">0</div><div class="t-sub">sticky exits</div></div>
+        <div class="tile t-valid"><div class="t-label">Alive</div><div class="t-val" id="pr-alive">0</div><div class="t-sub">passed check</div></div>
+        <div class="tile t-error"><div class="t-label">Dead</div><div class="t-val" id="pr-dead">0</div><div class="t-sub">failed check</div></div>
+        <div class="tile t-warn"><div class="t-label">Direct only</div><div class="t-val" id="pr-direct">-</div><div class="t-sub">no usable exit</div></div>
+        <div class="tile t-warn"><div class="t-label">Cooling</div><div class="t-val" id="pr-smited">0</div><div class="t-sub" id="pr-hot">0 hot</div></div>
+      </div>
+      <div class="hint-box" id="proxy-hint" style="margin-bottom:13px"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Exit health <span class="pill" id="pr-updated">-</span></div>
+          <div class="row muted" style="font-size:10.5px">credentials are masked on screen</div>
+        </div>
+        <div class="table-wrap tall">
+          <table class="data">
+            <thead><tr><th>Exit</th><th>State</th><th>OK</th><th>Fail</th><th>Active</th><th>Cooldown</th><th>Smite</th><th>Hot</th><th>Reason</th></tr></thead>
+            <tbody id="proxy-body"><tr><td colspan="9"><div class="empty">loading...</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TOOLS ============ -->
+    <section id="view-tools" class="view">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Maintenance <span>tools</span></h1>
+          <div class="view-sub">Token rechecks, recovery, relogin, invites and phone verification. Output streams into the tool console below.</div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:13px">
+        <div class="panel-head"><div class="panel-title">Task status</div><span class="pill" id="tool-state-pill">idle</span></div>
+        <div class="panel-body">
+          <div class="tool-status" id="tool-status">No tool running.</div>
+          <div class="tool-status" id="tool-last" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="tool-grid" id="tool-grid" style="margin-bottom:13px"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Tool console</div>
+          <div class="console-bar">
+            <label class="chk"><input type="checkbox" id="tool-autoscroll" checked>follow</label>
+            <button class="btn btn-sm btn-ghost" id="tool-console-clear" type="button">clear</button>
+          </div>
+        </div>
+        <div class="console console-mid" id="tool-console"><div class="console-empty">tool output will appear here</div></div>
+      </div>
+    </section>
+
+    <!-- ============ CONFIG ============ -->
+    <section id="view-config" class="view">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Engine <span>config</span></h1>
+          <div class="view-sub">Effective values loaded from config.json. Secrets are masked here; edit the file directly and hit refresh.</div>
+        </div>
+        <div class="panel-tools"><button class="btn btn-sm" id="cfg-refresh" type="button">Reload state</button></div>
+      </div>
+      <div id="cfg-problems" style="margin-bottom:13px"></div>
+      <div class="grid g-2" style="margin-bottom:13px">
+        <div class="panel">
+          <div class="panel-head"><div class="panel-title">Paths</div></div>
+          <div class="panel-body" id="cfg-paths"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div class="panel-title">Files</div></div>
+          <div class="table-wrap" style="max-height:260px"><table class="data"><thead><tr><th>File</th><th>Kind</th><th>Lines</th><th>Size</th><th>Modified</th></tr></thead><tbody id="cfg-files"></tbody></table></div>
+        </div>
+      </div>
+      <div class="cfg-grid" id="cfg-groups"></div>
+    </section>
+
+    <!-- ============ LOGS ============ -->
+    <section id="view-logs" class="view">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Session <span>logs</span></h1>
+          <div class="view-sub">Everything the engine emitted this session, tagged by source thread. Search, filter, download.</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Stream <span class="pill" id="logs-count">0</span></div>
+          <div class="console-bar">
+            <input type="search" id="logs-search" placeholder="search log text or thread...">
+            <select id="logs-tag">
+              <option value="">all tags</option><option value="ok">ok</option><option value="warn">warn</option>
+              <option value="err">err</option><option value="info">info</option><option value="dbg">dbg</option>
+            </select>
+            <label class="chk"><input type="checkbox" id="logs-pause">freeze</label>
+            <label class="chk"><input type="checkbox" id="logs-autoscroll" checked>follow</label>
+            <button class="btn btn-sm btn-ghost" id="logs-clear" type="button">clear view</button>
+            <button class="btn btn-sm" id="logs-download" type="button">download</button>
+          </div>
+        </div>
+        <div class="console console-tall" id="logs-console"><div class="console-empty">no log lines yet</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop hidden" id="modal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Record</h3>
+      <button class="btn btn-sm btn-ghost x" id="modal-close" type="button">close</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const pad2 = (n) => String(n).padStart(2, '0');
+
+const S = {
+  state: null, view: 'forge', theme: 'doom',
+  logs: [], logSeq: 0, logsClearedSeq: 0, forgeClearedSeq: 0, toolClearedSeq: 0,
+  logsFrozen: false, logsFrozenSeq: 0,
+  accounts: new Map(), run: null, lastRun: null,
+  status: 'idle', activeTask: null, tool: null,
+  count: null, countTouched: false,
+  conn: 'down', es: null, syncing: false, syncFails: 0, lastSyncAt: 0, lastEventAt: 0,
+  hist: { rows: [], buckets: { valid: 0, locked: 0, invalid: 0, error: 0 }, latest: null, total: 0, matched: 0,
+          filter: 'all', q: '', limit: 300, loading: false, loaded: false },
+  histRows: new Map(), histSeq: 0,
+  accDirtyAt: 0, logsRenderedAt: 0,
+  TOOL_LABELS: { check: 'Check valid.txt', recover: 'Recover locked.txt', relogin: 'Relogin invalid.txt',
+                 join: 'Join invite', 'join-pending': 'Drain join queue', phone: 'Phone verify', proxies: 'Check proxies' },
+};
+
+/* ---------------- formatting helpers ---------------- */
+function fmtClock(ts) {
+  const d = new Date((ts || 0) * 1000);
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+function fmtDateTime(ts) {
+  const d = new Date((ts || 0) * 1000);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+         pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+function shortIso(iso) {
+  const s = String(iso || '');
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})/);
+  return m ? m[1].slice(5) + ' ' + m[2] : (s || '-');
+}
+function fmtDur(sec) {
+  sec = Math.max(0, Number(sec) || 0);
+  if (sec < 60) return sec.toFixed(sec < 10 ? 1 : 0) + 's';
+  if (sec < 3600) return Math.floor(sec / 60) + 'm ' + pad2(Math.floor(sec % 60)) + 's';
+  return Math.floor(sec / 3600) + 'h ' + pad2(Math.floor((sec % 3600) / 60)) + 'm';
+}
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(2) + ' MB';
+}
+function fmtAgo(ts) {
+  if (!ts) return '-';
+  const d = Math.max(0, Date.now() / 1000 - Number(ts));
+  return d < 60 ? Math.floor(d) + 's ago' : fmtDur(d) + ' ago';
+}
+const STAGE_MAP = {
+  starting: 'starting', mailbox: 'mailbox', warmup: 'warmup', register: 'register', solving: 'solving captcha',
+  registering: 'registering', verify_email: 'verify email', verify_wait: 'waiting for mail', verify_click: 'clicking link',
+  verify_submit: 'submitting verify', verify_check: 'checking token', post_verify: 'post-verify', recheck: 'recheck',
+  phone: 'phone verify', join: 'auto-join', login: 'login', done: 'done', stopped: 'stopped', flow: 'flow',
+  timeout: 'timeout', crash: 'crash', provider: 'provider', captcha_failed: 'captcha failed',
+};
+function stageLabel(stage) {
+  const raw = String(stage || '');
+  const [head, ...rest] = raw.split(':');
+  const base = STAGE_MAP[head] || head || '-';
+  return rest.length ? base + ' · ' + rest.map((p) => STAGE_MAP[p] || p).join(':') : base;
+}
+function stageClass(stage) {
+  const raw = String(stage || '');
+  const head = raw.split(':')[0];
+  if (raw.startsWith('done') || raw.startsWith('timeout') || raw.startsWith('stopped')) return 'p-stopped';
+  if (raw.includes('failed') || head === 'crash') return 'p-error';
+  if (['register', 'solving', 'registering', 'verify_click', 'verify_submit', 'post_verify', 'recheck', 'phone', 'join', 'login', 'verify_check'].includes(head)) return 'p-active';
+  if (['mailbox', 'warmup', 'verify_wait', 'verify_email'].includes(head)) return 'p-info';
+  return 'p-muted';
+}
+function tagOf(tag) {
+  const t = String(tag || 'info').toLowerCase();
+  return ['ok', 'warn', 'err', 'info', 'dbg'].includes(t) ? t : 'info';
+}
+function toast(msg, kind) {
+  const box = $('#toasts');
+  if (!box) return;
+  const el = document.createElement('div');
+  while (box.children.length >= 4) box.removeChild(box.firstChild);
+  el.className = 'toast ' + (kind || '');
+  el.textContent = String(msg);
+  box.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, kind === 'err' ? 6500 : 3800);
+}
+async function api(path, opts) {
+  const o = Object.assign({ cache: 'no-store' }, opts || {});
+  if (o.body && typeof o.body !== 'string') {
+    o.headers = Object.assign({ 'Content-Type': 'application/json' }, o.headers || {});
+    o.body = JSON.stringify(o.body);
+  }
+  const res = await fetch(path, o);
+  let data = null;
+  try { data = await res.json(); } catch (_) { data = null; }
+  if (!res.ok) {
+    const msg = (data && data.error) ? data.error : ('HTTP ' + res.status);
+    throw new Error(msg);
+  }
+  return data || {};
+}
+async function copyText(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    ta.remove();
+  }
+  if (btn) {
+    const old = btn.textContent;
+    btn.textContent = ok ? 'copied' : 'failed';
+    setTimeout(() => { btn.textContent = old; }, 1100);
+  }
+}
+function setHTML(el, html) { if (el) el.innerHTML = html; }
+
+/* ---------------- tiny render scheduler ---------------- */
+const dirty = { logs: false, accounts: false, run: false, status: false, tools: false, alerts: false,
+                plan: false, config: false, proxies: false, histTiles: false, history: false, modal: false };
+let rafPending = false;
+function schedule(what) {
+  if (dirty[what] === undefined) return;
+  dirty[what] = true;
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(flushDirty);
+}
+function flushDirty() {
+  rafPending = false;
+  const d = dirty;
+  if (d.status) { d.status = false; renderStatus(); }
+  if (d.run) { d.run = false; renderRun(); }
+  if (d.plan) { d.plan = false; renderPlan(); renderLaunchState(); }
+  if (d.alerts) { d.alerts = false; renderAlerts(); }
+  if (d.accounts) { d.accounts = false; renderLiveAccounts(); renderLaunchState(); }
+  if (d.logs) { d.logs = false; renderLogViews(); }
+  if (d.tools) { d.tools = false; renderTools(); renderToolStatus(); }
+  if (d.proxies) { d.proxies = false; renderProxies(); }
+  if (d.histTiles) { d.histTiles = false; renderHistoryTiles(); }
+  if (d.history) { d.history = false; renderHistory(); }
+  if (d.config) { d.config = false; renderConfig(); }
+}
+
+/* ---------------- theme ---------------- */
+function applyTheme(name) {
+  const valid = ['doom', 'blood', 'ice', 'violet', 'amber', 'daylight'];
+  const theme = valid.includes(name) ? name : 'doom';
+  S.theme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  const sel = $('#theme-select');
+  if (sel && sel.value !== theme) sel.value = theme;
+  try { localStorage.setItem('doombot_theme', theme); } catch (_) {}
+}
+function initTheme() {
+  let saved = 'doom';
+  try { saved = localStorage.getItem('doombot_theme') || 'doom'; } catch (_) {}
+  applyTheme(saved);
+  const sel = $('#theme-select');
+  if (sel) sel.addEventListener('change', () => applyTheme(sel.value));
+}
+
+/* ---------------- connection state ---------------- */
+function setConn(kind) {
+  S.conn = kind;
+  const chip = $('#conn-chip');
+  if (!chip) return;
+  chip.classList.remove('live', 'polling', 'down');
+  chip.classList.add(kind === 'live' ? 'live' : (kind === 'polling' ? 'polling' : 'down'));
+  $('#conn-text').textContent = kind === 'live' ? 'live feed' : (kind === 'polling' ? 'polling' : 'offline');
+  chip.title = kind === 'live' ? 'SSE event stream connected' : (kind === 'polling' ? 'SSE unavailable - polling /api/state' : 'dashboard server unreachable');
+}
+
+/* ---------------- log buffer ---------------- */
+function pushLog(entry) {
+  if (!entry || !entry.msg) return;
+  let seq = Number(entry.seq) || 0;
+  if (seq && seq <= S.logSeq) return;
+  if (!seq) { seq = S.logSeq + 1; entry.seq = seq; }
+  S.logSeq = seq;
+  S.logs.push(entry);
+  if (S.logs.length > 4000) S.logs.splice(0, S.logs.length - 4000);
+  const acct = S.accounts.get(String(entry.thread));
+  if (acct) {
+    acct.last_log = String(entry.msg).slice(0, 220);
+    acct.updated = entry.ts;
+    S.accDirtyAt = Date.now();
+    schedule('accounts');
+  }
+  scheduleLogs();
+}
+function mergeServerLogs(serverLogs) {
+  serverLogs = serverLogs || [];
+  if (!serverLogs.length && !S.logs.length) return;
+  const bySeq = new Map();
+  for (const l of S.logs) bySeq.set(l.seq, l);
+  for (const l of serverLogs) if (l && l.seq && !bySeq.has(l.seq)) bySeq.set(l.seq, l);
+  const merged = Array.from(bySeq.values()).sort((a, b) => a.seq - b.seq);
+  S.logs = merged.slice(-4000);
+  const last = S.logs.length ? S.logs[S.logs.length - 1].seq : 0;
+  if (last > S.logSeq) S.logSeq = last;
+}
+
+/* ---------------- live state sync ---------------- */
+function applyState(st, opts) {
+  opts = opts || {};
+  if (!st) return;
+  S.state = st;
+  S.status = st.status || 'idle';
+  S.activeTask = st.active_task || null;
+  S.tool = st.tool || null;
+  S.run = st.run || null;
+  S.lastRun = st.last_run || null;
+  if (S.status === 'tool' && S.toolLogStartSeq == null) S.toolLogStartSeq = 0;
+  if (Array.isArray(st.accounts) && (opts.force || Date.now() - S.accDirtyAt > 1200)) {
+    S.accounts.clear();
+    for (const a of st.accounts) S.accounts.set(String(a.tag), a);
+  }
+  if (Array.isArray(st.logs)) {
+    if (opts.force || st.seq < S.logSeq - 5) {
+      S.logs = st.logs.slice();
+      S.logSeq = Number(st.seq) || (S.logs.length ? S.logs[S.logs.length - 1].seq : 0);
+    } else {
+      mergeServerLogs(st.logs);
+    }
+  }
+  if (S.count === null) {
+    S.count = Number(st.config && st.config.count != null ? st.config.count : 27) || 0;
+    S.countTouched = false;
+    syncCountInputs();
+  }
+  const cfg = st.config || {};
+  if (!S.countTouched && !isEditingCount()) {
+    S.count = Number(cfg.count != null ? cfg.count : S.count) || 0;
+    syncCountInputs();
+  }
+  const hist = st.history || { total: 0, buckets: {} };
+  S.hist.total = hist.total || 0;
+  S.hist.buckets = hist.buckets || S.hist.buckets;
+  S.hist.latest = hist.latest || null;
+  S.lastSyncAt = Date.now();
+  const wasDown = S.conn === 'down';
+  if (wasDown && S.syncFails === 0) setConn('polling');
+  S.syncFails = 0;
+  schedule('status'); schedule('run'); schedule('plan'); schedule('alerts');
+  schedule('accounts'); schedule('logs'); schedule('histTiles');
+  schedule('proxies'); schedule('config'); schedule('tools');
+  if (S.view === 'accounts' && !S.hist.loading && (opts.force || !S.hist.loaded)) loadHistory();
+}
+async function refreshState(force) {
+  if (S.syncing) {
+    // a poll is already in flight; queue one more so a done/tool_done refresh is never dropped
+    S.syncAgain = true;
+    S.syncAgainForce = S.syncAgainForce || !!force;
+    return;
+  }
+  S.syncing = true;
+  try {
+    const st = await api('/api/state');
+    applyState(st, { force: !!force });
+  } catch (e) {
+    S.syncFails += 1;
+    if (S.syncFails >= 3 && S.conn !== 'live') setConn('down');
+  } finally {
+    S.syncing = false;
+    if (S.syncAgain) {
+      const againForce = !!S.syncAgainForce;
+      S.syncAgain = false;
+      S.syncAgainForce = false;
+      refreshState(againForce);
+    }
+  }
+}
+
+/* ---------------- SSE + event handling ---------------- */
+function handleEvent(evt) {
+  if (!evt || !evt.type) return;
+  switch (evt.type) {
+    case 'log':
+      pushLog(evt.log);
+      break;
+    case 'account':
+      if (evt.account && evt.account.tag) {
+        S.accounts.set(String(evt.account.tag), evt.account);
+        S.accDirtyAt = Date.now();
+        schedule('accounts');
+      }
+      break;
+    case 'account_counts':
+      break;
+    case 'stats':
+    case 'bucket':
+      if (evt.run) S.run = evt.run;
+      schedule('run');
+      break;
+    case 'run_reset':
+      S.run = evt.run || null;
+      S.lastRun = null;
+      S.accounts.clear();
+      S.accDirtyAt = 0;
+      schedule('accounts'); schedule('run'); schedule('status'); schedule('plan');
+      break;
+    case 'status': {
+      S.status = evt.status || S.status;
+      S.activeTask = evt.active_task || null;
+      if ('tool' in evt) S.tool = evt.tool;
+      schedule('status'); schedule('plan'); schedule('tools');
+      break;
+    }
+    case 'done':
+      if (evt.run) { S.run = evt.run; S.lastRun = evt.run; }
+      S.status = 'finished';
+      S.activeTask = null;
+      S.accDirtyAt = Date.now();
+      schedule('run'); schedule('status'); schedule('plan'); schedule('accounts'); schedule('alerts');
+      toast((evt.run && evt.run.summary) ? evt.run.summary : 'forge finished', 'ok');
+      if (S.view === 'accounts') loadHistory();
+      refreshState(false);
+      break;
+    case 'tool_start':
+      S.status = 'tool';
+      S.activeTask = 'tool:' + evt.name;
+      S.tool = { name: evt.name, started_at: evt.started_at, finished_at: null, rc: null, error: '' };
+      S.toolStartEventFor = evt.name;
+      S.toolLogStartSeq = S.logSeq;
+      S.toolClearedSeq = S.logSeq;
+      schedule('status'); schedule('tools'); schedule('plan'); schedule('logs');
+      break;
+    case 'tool_done':
+      S.tool = evt;
+      S.status = 'idle';
+      S.activeTask = null;
+      S.toolStartEventFor = null;
+      schedule('status'); schedule('tools'); schedule('proxies'); schedule('config'); schedule('histTiles'); schedule('logs');
+      toast((S.TOOL_LABELS[evt.name] || evt.name) + ' finished (rc=' + evt.rc + ', ' + evt.duration + 's)',
+            evt.rc === 0 ? 'ok' : 'warn');
+      if (S.view === 'accounts') loadHistory();
+      refreshState(false);
+      break;
+    default:
+      break;
+  }
+}
+function connectSSE() {
+  if (!('EventSource' in window)) { setConn('polling'); return; }
+  let opened = false;
+  let es;
+  try { es = new EventSource('/api/events'); }
+  catch (_) { setConn('polling'); return; }
+  S.es = es;
+  es.onopen = () => {
+    S.lastEventAt = Date.now();
+    setConn('live');
+    refreshState(true);
+    opened = true;
+  };
+  es.onmessage = (e) => {
+    S.lastEventAt = Date.now();
+    if (S.conn !== 'live') setConn('live');
+    let evt;
+    try { evt = JSON.parse(e.data); } catch (_) { return; }
+    handleEvent(evt);
+  };
+  es.onerror = () => {
+    if (S.conn === 'live') setConn('polling');
+  };
+}
+function watchdog() {
+  const now = Date.now();
+  if (S.conn === 'live') {
+    if (now - S.lastSyncAt > 6500) refreshState(false);
+  } else if (now - S.lastSyncAt > 1400) {
+    refreshState(false);
+  }
+}
+
+/* ================= status / launch controls ================= */
+function effectiveCount() {
+  if (S.count === null) {
+    const cfg = (S.state && S.state.config) || {};
+    return Math.max(0, Math.floor(Number(cfg.count) || 0));
+  }
+  return Math.max(0, Math.floor(Number(S.count) || 0));
+}
+function isEditingCount() { return document.activeElement === $('#count-input'); }
+function syncCountInputs() {
+  const input = $('#count-input');
+  const c = effectiveCount();
+  if (input && !isEditingCount() && input.value !== String(c)) input.value = String(c);
+  $$('#presets .preset-btn').forEach((b) => b.classList.toggle('sel', Number(b.dataset.count) === c));
+  const cfg = S.state && S.state.config;
+  const pill = $('#launch-cfg-count');
+  if (pill && cfg) pill.textContent = 'cfg ' + cfg.count;
+}
+function setCount(n, touched) {
+  n = Math.max(0, Math.floor(Number(n) || 0));
+  S.count = n;
+  if (touched !== false) S.countTouched = true;
+  syncCountInputs();
+  schedule('plan');
+}
+function busyStatus() {
+  return S.status === 'running' || S.status === 'stopping' || S.status === 'tool';
+}
+function renderStatus() {
+  const status = S.status || 'idle';
+  const chip = $('#status-chip');
+  if (chip) { chip.className = 'top-chip s-' + status; $('#status-text').textContent = status; }
+  const fb = $('#nav-forge-badge');
+  if (fb) { fb.textContent = status === 'tool' ? 'tool' : status; fb.classList.toggle('hot', status === 'stopping'); }
+  const taskEl = $('#side-task');
+  if (taskEl) taskEl.textContent = S.activeTask || 'none';
+  const runEl = $('#side-run');
+  if (runEl) runEl.textContent = S.run ? ('#' + S.run.id + ' · ' + (S.run.count || '∞')) : '-';
+  const lb = $('#nav-logs-badge');
+  if (lb) lb.textContent = String(S.logs.length);
+  const st = S.state;
+  if (st) {
+    const pr = st.proxies || {};
+    const pb = $('#nav-proxies-badge');
+    if (pb) {
+      pb.textContent = (pr.alive || 0) + '/' + (pr.sessions || 0);
+      pb.classList.toggle('hot', !!pr.configured && (pr.direct_only || !(pr.alive > 0)));
+    }
+    const problems = (st.config_detail && st.config_detail.problems) || [];
+    const cb = $('#nav-config-badge');
+    if (cb) { cb.textContent = problems.length ? problems.length + '!' : 'ok'; cb.classList.toggle('hot', problems.length > 0); }
+    const ab = $('#nav-accounts-badge');
+    if (ab) ab.textContent = String((st.history && st.history.total) || 0);
+  }
+  renderLaunchState();
+}
+function renderLaunchState() {
+  const st = S.state;
+  const cfg = (st && st.config) || {};
+  const count = effectiveCount();
+  const busy = busyStatus();
+  const startBtn = $('#btn-start');
+  const stopBtn = $('#btn-stop');
+  const startLabel = $('#btn-start-label');
+  const stopLabel = $('#btn-stop-label');
+  const hint = $('#run-hint');
+  if (startBtn) startBtn.disabled = busy;
+  if (startLabel) startLabel.textContent = S.status === 'running' ? 'Forge running' : (S.status === 'tool' ? 'Tool running' : 'Start forge');
+  if (stopBtn) {
+    stopBtn.classList.toggle('hidden', !(S.status === 'running' || S.status === 'stopping'));
+    stopBtn.disabled = S.status === 'stopping';
+  }
+  if (stopLabel) stopLabel.textContent = S.status === 'stopping' ? 'Stopping...' : 'Stop';
+  syncCountInputs();
+  if (!hint) return;
+  const problems = (st && st.config_detail && st.config_detail.problems) || [];
+  const pr = (st && st.proxies) || {};
+  const tools = S.TOOL_LABELS || {};
+  if (!st) { hint.innerHTML = 'Connecting to engine...'; return; }
+  if (problems.length) {
+    hint.innerHTML = '<span class="err">config blocked:</span> ' + problems.length + ' problem(s) in config.json - fix them in Config (or the file) before forging.';
+  } else if (S.status === 'running') {
+    const r = S.run || {};
+    hint.innerHTML = 'Forging <b>' + (r.count ? r.count : '∞') + '</b> account(s) · run #' + (r.id || '?') +
+      ' · <b>' + S.accounts.size + '</b> started. Watch the live run below.';
+  } else if (S.status === 'stopping') {
+    hint.innerHTML = '<span class="warn">Stopping...</span> cancelling in-flight accounts; partial results are saved.';
+  } else if (S.status === 'tool') {
+    const t = S.tool || {};
+    hint.innerHTML = '<span class="warn">Tool running:</span> ' + esc(tools[t.name] || t.name || S.activeTask || 'tool') + ' - forge waits until it finishes.';
+  } else {
+    let line = 'Ready. <b>' + (count === 0 ? '∞' : count) + '</b> account(s) queued · mail <b>' + esc(cfg.provider || '-') +
+      '</b> · solver <b>' + esc(cfg.solver || 'none') + '</b> · ' + (cfg.fast ? 'turbo' : 'human pacing') + '.';
+    if (pr.configured && (pr.direct_only || !(pr.alive > 0))) {
+      line += ' <span class="err">Proxies are dead - runs will fall back to direct egress and captcha will reject.</span>';
+    } else if (!pr.configured) {
+      line += ' <span class="warn">No proxies configured - direct egress only.</span>';
+    }
+    hint.innerHTML = line;
+  }
+}
+
+/* ================= plan preview ================= */
+function solverInfo(cfg) {
+  const solver = String(cfg.solver || 'none').toLowerCase();
+  const conc = Math.max(1, Number(cfg.concurrency) || 1);
+  const maxC = Math.max(1, Number(cfg.captcha_concurrency) || 50);
+  const startCfg = Math.max(0, Number(cfg.captcha_start_concurrency) || 0);
+  const startLimit = Math.min(maxC, startCfg > 0 ? startCfg : 5);
+  const usesGate = solver === 'none' || solver === 'nonecap';
+  const startAdmission = usesGate ? Math.max(1, Math.min(conc, Math.max(2, 3 * startLimit + 2))) : conc;
+  return { solver, conc, maxC, startCfg, startLimit, usesGate, startAdmission };
+}
+function renderPlan() {
+  const list = $('#plan-list');
+  const pipe = $('#plan-pipeline');
+  const verdict = $('#plan-verdict');
+  if (!list || !pipe) return;
+  if (!S.state) { list.innerHTML = '<div class="empty">loading plan...</div>'; return; }
+  const st = S.state;
+  const cfg = st.config || {};
+  const pr = st.proxies || {};
+  const problems = (st.config_detail && st.config_detail.problems) || [];
+  const count = effectiveCount();
+  const sinfo = solverInfo(cfg);
+  const workers = count > 0 ? Math.min(sinfo.conc, count) : sinfo.conc;
+  const running = S.status === 'running' || S.status === 'stopping';
+  const liveLimit = (running && S.run && S.run.solver_limit > 0) ? S.run.solver_limit : sinfo.startLimit;
+  const liveAdmission = sinfo.usesGate
+    ? Math.max(1, Math.min(sinfo.conc, Math.max(2, 3 * liveLimit + 2)))
+    : sinfo.conc;
+  const inFlight = running ? liveAdmission : (count > 0 ? Math.min(count, sinfo.startAdmission) : sinfo.startAdmission);
+  const queue = st.join_queue || { pending: 0, due: 0, next_in: null };
+
+  const rows = [];
+  rows.push(['Request', (count === 0 ? '<span class="good">∞ unlimited</span>' : '<span class="good">' + count + ' account(s)</span>') +
+    ' <small>config default ' + esc(cfg.count) + '</small>']);
+  rows.push(['Workers', workers + ' thread(s) <small>concurrency ' + sinfo.conc + '</small>']);
+  if (cfg.fast && sinfo.usesGate) {
+    rows.push(['Admission', inFlight + ' in flight <small>solver limit ' + liveLimit + ' → target 3×limit+2, cap ' + sinfo.conc + '</small>']);
+  } else {
+    rows.push(['Admission', inFlight + ' in flight <small>' + (cfg.fast ? 'non-NoneCap solver: full concurrency' : 'human pacing: full concurrency') + '</small>']);
+  }
+  rows.push(['Mailbox', esc(cfg.provider || '-') + ' <small>one inbox per account</small>']);
+  rows.push(['Captcha', esc(cfg.solver || 'none') + ' <small>' + esc(cfg.captcha_attempts) + ' attempt(s) · slots start ' + sinfo.startLimit + ', max ' + sinfo.maxC + '</small>']);
+  if (count > 0 && sinfo.solver !== 'none') {
+    rows.push(['Solve budget', '~' + (count * 2) + ' hCaptcha solve(s) <small>estimate: 1 register + 1 verify per account</small>']);
+  }
+  if (pr.error) {
+    rows.push(['Proxies', '<span class="bad">pool error</span> <small>' + esc(pr.error) + '</small>']);
+  } else if (!pr.configured) {
+    rows.push(['Proxies', '<span class="mid">none · direct egress</span> <small>hCaptcha usually rejects direct</small>']);
+  } else if (pr.direct_only || !(pr.alive > 0)) {
+    rows.push(['Proxies', '<span class="bad">0/' + esc(pr.sessions) + ' alive · direct only</span> <small>' + esc(pr.lines) + ' lines → ' + esc(pr.unique) + ' unique, ' + esc(pr.dead) + ' dead</small>']);
+  } else {
+    rows.push(['Proxies', '<span class="good">' + esc(pr.alive) + '/' + esc(pr.sessions) + ' alive</span> <small>' + esc(pr.lines) + ' lines → ' + esc(pr.unique) + ' unique, ' + esc(pr.dead) + ' dead</small>']);
+  }
+  rows.push(['Pacing', (cfg.fast ? '<span class="good">turbo ON</span> <small>zero pauses, solver-tuned</small>' : '<span class="mid">turbo OFF</span> <small>human pacing</small>')]);
+  rows.push(['Stealth', (cfg.stealth ? '<span class="good">ON</span> <small>one account per exit' + (cfg.sticky_sessions ? ' · ' + esc(cfg.sticky_sessions) + ' sticky sessions' : '') + '</small>' : '<span class="mid">OFF</span> <small>exits and identities not isolated</small>')]);
+  rows.push(['Humanize', (cfg.humanize ? 'ON' : 'off') + ' <small>real names ' + (cfg.real_names ? 'ON' : 'off') + '</small>']);
+  rows.push(['Phone verify', cfg.phone_verify ? '<span class="mid">ON</span> <small>provider ' + esc(cfg.phone_provider || '-') + '</small>' : 'off <small>locked accounts stay locked</small>']);
+  rows.push(['Auto-join', cfg.auto_join ? '<span class="good">ON</span> <small>' + esc(cfg.auto_join) + '</small>' : 'off <small>no invite configured</small>']);
+  rows.push(['Join queue', queue.pending + ' pending <small>' + queue.due + ' due now' +
+    (queue.next_in != null && queue.pending > queue.due ? ' · next in ' + fmtDur(queue.next_in) : '') +
+    (cfg.drain_pending ? ' · auto-drains after run' : ' · auto-drain off') + '</small>']);
+  rows.push(['Per-account cap', esc(cfg.account_timeout) + 's <small>timeouts land in locked/error, never invalid</small>']);
+  list.innerHTML = rows.map((r) => '<div class="plan-item"><span class="plan-k">' + r[0] + '</span><span class="plan-v">' + r[1] + '</span></div>').join('');
+
+  const steps = [
+    ['Mailbox', true, cfg.provider + ' inbox'],
+    ['Warmup', !!cfg.warmup_register, 'session warmup before register'],
+    ['Register', true, 'POST /auth/register with ' + (cfg.solver || 'none') + ' hCaptcha'],
+    ['Verify', true, 'open mail link, click, submit token'],
+    ['Post-verify', true, cfg.post_verify_warmup ? 'warmup + gateway + recheck' : 'recheck only'],
+    ['Phone', !!cfg.phone_verify, cfg.phone_provider + ' SMS'],
+    ['Auto-join', !!cfg.auto_join, cfg.auto_join_url || cfg.auto_join || 'no invite'],
+    ['Drain joins', !!cfg.drain_pending && queue.pending > 0, queue.pending + ' aged join(s) queued'],
+  ];
+  pipe.innerHTML = steps.map((s, i) =>
+    '<span class="pipe-step ' + (s[1] ? '' : 'off') + '" title="' + esc(s[2]) + '"><b>' + pad2(i + 1) + '</b>' + esc(s[0]) + '</span>').join('');
+
+  if (verdict) {
+    let cls = 'pill p-valid', txt = 'ready';
+    if (problems.length) { cls = 'pill p-error'; txt = 'config blocked'; }
+    else if (pr.configured && !pr.error && (pr.direct_only || !(pr.alive > 0))) { cls = 'pill p-error'; txt = 'proxies dead'; }
+    else if (!pr.configured) { cls = 'pill p-warn'; txt = 'direct only'; }
+    else if (count === 0) { cls = 'pill p-info'; txt = 'unlimited'; }
+    verdict.className = cls;
+    verdict.textContent = txt;
+  }
+}
+
+/* ================= run stats ================= */
+function runStateText() {
+  const run = S.run;
+  const status = S.status || 'idle';
+  if (!run) return 'idle';
+  if (status === 'stopping' || (status === 'running' && run.stop_requested)) return 'stopping';
+  if (status === 'running') return 'running';
+  if (run.finished_at) return run.stopped ? 'stopped early' : 'finished';
+  return status;
+}
+function renderRun() {
+  const panel = $('#run-panel');
+  if (!panel) return;
+  const run = S.run;
+  if (!run) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const stateTxt = runStateText();
+  const stateEl = $('#run-state');
+  if (stateEl) {
+    stateEl.textContent = stateTxt;
+    stateEl.style.color = stateTxt === 'running' ? 'var(--accent)' : (stateTxt === 'stopping' ? 'var(--warn)' : (stateTxt === 'finished' ? 'var(--info)' : 'var(--muted)'));
+  }
+  const idEl = $('#run-id-tag');
+  if (idEl) idEl.textContent = 'run #' + (run.id || 0);
+  const done = Number(run.done) || 0;
+  const count = Number(run.count) || 0;
+  const finished = !!run.finished_at;
+  const fill = $('#progress-fill');
+  const pText = $('#progress-text');
+  const pPct = $('#progress-pct');
+  const pExtra = $('#progress-extra');
+  if (fill) {
+    fill.classList.remove('indet', 'done', 'stopped');
+    if (count > 0) {
+      const pct = clamp(done / count * 100, 0, 100);
+      fill.style.width = pct.toFixed(1) + '%';
+      if (finished) fill.classList.add(run.stopped ? 'stopped' : 'done');
+    } else if (finished) {
+      fill.style.width = '100%';
+      fill.classList.add(run.stopped ? 'stopped' : 'done');
+    } else {
+      fill.style.width = '35%';
+      fill.classList.add('indet');
+    }
+  }
+  if (pText) pText.innerHTML = count > 0
+    ? '<b>' + done + '</b> / ' + count + ' account(s)'
+    : '<b>' + done + '</b> / <b>∞</b> unlimited';
+  if (pPct) pPct.textContent = count > 0 ? clamp(done / count * 100, 0, 100).toFixed(0) + '%' : (finished ? 'done' : '∞');
+  if (pExtra) {
+    const bits = [];
+    bits.push('elapsed ' + fmtDur(run.elapsed));
+    if (run.remaining != null && count > 0) bits.push('remaining ' + run.remaining);
+    if (stateTxt === 'stopping') bits.push('cancelling...');
+    pExtra.textContent = bits.join(' · ');
+  }
+  const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  const c = run.counts || {};
+  setTxt('#rs-valid', c.valid || 0);
+  setTxt('#rs-locked', c.locked || 0);
+  setTxt('#rs-invalid', c.invalid || 0);
+  setTxt('#rs-error', c.error || 0);
+  setTxt('#rs-active', run.inflight != null ? run.inflight : 0);
+  setTxt('#rs-retry', run.retrying || 0);
+  setTxt('#rs-rate', (Number(run.rate) || 0).toFixed(1));
+  setTxt('#rs-elapsed', fmtDur(run.elapsed));
+  let etaTxt = '-';
+  if (finished) etaTxt = '-';
+  else if (count === 0) etaTxt = '∞';
+  else if (run.eta != null) etaTxt = fmtDur(run.eta);
+  else etaTxt = '...';
+  setTxt('#rs-eta', etaTxt);
+  const cfg = (S.state && S.state.config) || {};
+  const sinfo = solverInfo(cfg);
+  const liveLimit = Number(run.solver_limit) || 0;
+  const admission = sinfo.usesGate
+    ? Math.max(1, Math.min(sinfo.conc, Math.max(2, 3 * Math.max(1, liveLimit) + 2)))
+    : sinfo.conc;
+  setTxt('#rm-count', count > 0 ? count : '∞');
+  setTxt('#rm-solver', sinfo.solver + (liveLimit ? ' · limit ' + liveLimit + '/' + sinfo.maxC : ''));
+  setTxt('#rm-inflight', (run.solver_inflight || 0) + ' solving');
+  setTxt('#rm-target', admission + ' in flight');
+  setTxt('#rm-done', done);
+  setTxt('#rm-remaining', run.remaining == null ? (count > 0 ? Math.max(0, count - done) : '∞') : run.remaining);
+  const sum = $('#run-summary');
+  if (sum) {
+    if (run.summary) {
+      sum.classList.remove('hidden');
+      sum.classList.toggle('fail', String(run.summary).startsWith('launch failed'));
+      sum.innerHTML = '<b>' + (run.stopped ? 'Stopped' : (String(run.summary).startsWith('launch failed') ? 'Launch failed' : 'Result')) + ':</b> ' + esc(run.summary);
+    } else {
+      sum.classList.add('hidden');
+      sum.textContent = '';
+    }
+  }
+}
+
+/* ================= live account cards ================= */
+function renderLiveAccounts() {
+  const grid = $('#live-accounts');
+  const badge = $('#live-acct-count');
+  const foot = $('#live-acct-foot');
+  if (!grid) return;
+  const all = Array.from(S.accounts.values());
+  const active = all.filter((a) => a.status === 'active');
+  const finished = all.filter((a) => a.status !== 'active');
+  active.sort((a, b) => (a.index || 0) - (b.index || 0));
+  finished.sort((a, b) => (b.finished || b.updated || 0) - (a.finished || a.updated || 0));
+  const ordered = active.concat(finished);
+  const MAX_CARDS = 150;
+  const shown = ordered.slice(0, MAX_CARDS);
+  if (badge) badge.textContent = all.length + ' total · ' + active.length + ' live';
+  if (foot) {
+    const counts = {};
+    for (const a of all) { const k = a.status || 'active'; counts[k] = (counts[k] || 0) + 1; }
+    const bits = Object.keys(counts).sort().map((k) => k + ' ' + counts[k]);
+    foot.textContent = all.length
+      ? (ordered.length > shown.length ? 'showing ' + shown.length + ' of ' + all.length + ' · ' : '')
+        + (bits.join(' · ') || 'waiting') + (S.status === 'running' ? ' · updating live' : '')
+      : 'waiting for a run';
+  }
+  if (!all.length) {
+    if (!grid.querySelector('.empty')) {
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><b>No accounts in flight</b>Set a count and press Start forge. Each account shows up here the moment a worker picks it up.</div>';
+    }
+    return;
+  }
+  const now = Date.now() / 1000;
+  const existing = new Map();
+  for (const el of Array.from(grid.children)) {
+    if (el.dataset && el.dataset.tag) existing.set(el.dataset.tag, el);
+    else el.remove();
+  }
+  const keep = new Set();
+  const prevTop = grid.scrollTop;
+  for (const a of shown) {
+    const tag = String(a.tag || '');
+    keep.add(tag);
+    const status = a.status || 'active';
+    const isActive = status === 'active';
+    const started = Number(a.started) || now;
+    const ended = Number(a.finished || a.updated) || now;
+    const elapsedTxt = fmtDur(Math.max(0, (isActive ? now : ended) - started));
+    const stages = Array.isArray(a.stages) ? a.stages.slice(-8) : [];
+    const email = a.email || '';
+    const username = a.username || '';
+    const sig = [status, a.index || 0, a.stage || '', email, username, a.proxy || '', a.country || '',
+                 a.bucket || '', a.joined ? 1 : 0, a.note || '', a.last_log || '', elapsedTxt, stages.join('|')].join('\u0001');
+    let el = existing.get(tag);
+    if (el && el.dataset.sig === sig) { grid.appendChild(el); continue; }
+    const isNew = !el;
+    const title = email || (username ? '@' + username : (isActive ? 'resolving inbox...' : 'account ' + (a.tag || '')));
+    const bucket = a.bucket || (['valid', 'locked', 'invalid', 'error'].includes(status) ? status : '');
+    if (!el) {
+      el = document.createElement('div');
+      el.dataset.tag = tag;
+      grid.appendChild(el);
+    }
+    el.className = 'acct-card is-' + status + (isNew ? ' acct-new' : '');
+    el.dataset.sig = sig;
+    el.innerHTML =
+      '<div class="acct-head"><span class="acct-idx">#' + pad2(a.index || 0) + '</span>' +
+      '<span class="pill ' + stageClass(a.stage) + '">' + esc(stageLabel(a.stage)) + '</span>' +
+      '<span class="acct-time" title="elapsed">' + elapsedTxt + '</span></div>' +
+      '<div class="acct-email" title="' + esc(title) + '">' + esc(title) + '</div>' +
+      '<div class="acct-meta"><span title="proxy">' + esc(a.proxy || '-') + '</span>' +
+      (a.country ? '<span title="geo">' + esc(a.country) + '</span>' : '') +
+      (bucket ? '<span class="' + esc(bucket) + '">' + esc(bucket) + '</span>' : '') +
+      (email && username ? '<span>@' + esc(username) + '</span>' : '') +
+      (a.joined ? '<span class="ok">joined</span>' : '') + '</div>' +
+      '<div class="acct-stages">' + stages.map((s, i) => '<span class="acct-chip' + (isActive && i === stages.length - 1 ? ' cur' : '') + '">' + esc(stageLabel(s)) + '</span>').join('') + '</div>' +
+      (a.note ? '<div class="acct-note" title="' + esc(a.note) + '">' + esc(a.note) + '</div>' : '') +
+      '<div class="acct-last" title="' + esc(a.last_log || '') + '">' + esc(a.last_log || '') + '</div>';
+    grid.appendChild(el);
+  }
+  for (const [tag, el] of existing) {
+    if (!keep.has(tag)) el.remove();
+  }
+  grid.scrollTop = prevTop;
+}
+
+/* ================= alerts ================= */
+function renderAlerts() {
+  const box = $('#alerts');
+  if (!box) return;
+  const st = S.state;
+  if (!st) { box.innerHTML = ''; return; }
+  const alerts = Array.isArray(st.health) ? st.health.slice() : [];
+  const parts = [];
+  alerts.forEach((a, i) => {
+    const level = ['error', 'warn', 'info'].includes(a.level) ? a.level : 'info';
+    const ico = level === 'info' ? 'i' : '!';
+    let actions = '';
+    const title = String(a.title || '');
+    if (level === 'error' && /prox/i.test(title)) {
+      actions = '<div class="a-actions"><button class="btn btn-sm btn-warn" data-action="check-proxies" type="button">Test proxies now</button>' +
+                '<button class="btn btn-sm" data-action="goto-proxies" type="button">Open proxies</button></div>';
+    } else if (level === 'error' && /config/i.test(title)) {
+      actions = '<div class="a-actions"><button class="btn btn-sm" data-action="goto-config" type="button">Open config</button></div>';
+    } else if (level === 'warn' && /no proxies/i.test(title)) {
+      actions = '<div class="a-actions"><button class="btn btn-sm" data-action="goto-proxies" type="button">Proxy pool</button></div>';
+    }
+    parts.push('<div class="alert a-' + level + '" data-alert="' + i + '"><span class="a-ico">' + ico + '</span>' +
+      '<div class="a-body"><div class="a-title">' + esc(title) + '</div>' +
+      '<div class="a-detail">' + esc(a.detail || '') + '</div>' + actions + '</div></div>');
+  });
+  box.innerHTML = parts.join('');
+}
+
+/* ================= logs ================= */
+let logTimer = null;
+function scheduleLogs() {
+  if (logTimer) return;
+  logTimer = setTimeout(() => { logTimer = null; schedule('logs'); }, 90);
+}
+function logLineEl(l) {
+  const row = document.createElement('div');
+  const tag = tagOf(l.tag);
+  row.className = 'ln t-' + tag;
+  const ts = document.createElement('span');
+  ts.className = 'ln-ts'; ts.textContent = fmtClock(l.ts); ts.title = fmtDateTime(l.ts);
+  const tg = document.createElement('span');
+  tg.className = 'ln-tag'; tg.textContent = tag;
+  const thr = document.createElement('span');
+  thr.className = 'ln-thr'; thr.textContent = l.thread || '-'; thr.title = 'thread ' + (l.thread || '-');
+  const msg = document.createElement('span');
+  msg.className = 'ln-msg'; msg.textContent = l.msg;
+  row.append(ts, tg, thr, msg);
+  return row;
+}
+function renderLogTerminal(el, entries, emptyText, follow) {
+  if (!el) return;
+  if (!entries.length) {
+    if (el.dataset.empty !== '1') {
+      el.innerHTML = '<div class="console-empty">' + esc(emptyText) + '</div>';
+      el.dataset.empty = '1';
+    }
+    return;
+  }
+  el.dataset.empty = '0';
+  const frag = document.createDocumentFragment();
+  for (const l of entries) frag.appendChild(logLineEl(l));
+  el.replaceChildren(frag);
+  if (follow) el.scrollTop = el.scrollHeight;
+}
+function renderLogViews() {
+  const forgeTag = ($('#forge-log-tag') && $('#forge-log-tag').value) || '';
+  const forgeEntries = [];
+  const toolEntries = [];
+  const logsTag = ($('#logs-tag') && $('#logs-tag').value) || '';
+  const logsQ = (($('#logs-search') && $('#logs-search').value) || '').trim().toLowerCase();
+  const logsMax = S.logsFrozen ? S.logsFrozenSeq : Infinity;
+  const logsEntries = [];
+  const toolStart = S.toolLogStartSeq || 0;
+  for (const l of S.logs) {
+    if (l.seq > S.forgeClearedSeq && (!forgeTag || tagOf(l.tag) === forgeTag)) forgeEntries.push(l);
+    if (l.seq > S.toolClearedSeq && (l.seq > toolStart || l.thread === 'tool' || l.thread === 'drain')) toolEntries.push(l);
+    if (l.seq > S.logsClearedSeq && l.seq <= logsMax && (!logsTag || tagOf(l.tag) === logsTag)) {
+      if (!logsQ || (String(l.msg) + ' ' + String(l.thread)).toLowerCase().includes(logsQ)) logsEntries.push(l);
+    }
+  }
+  renderLogTerminal($('#forge-log'), forgeEntries.slice(-260), 'log stream idle - engine output will appear here', !!($('#forge-log-autoscroll') && $('#forge-log-autoscroll').checked));
+  renderLogTerminal($('#tool-console'), toolEntries.slice(-500), 'tool output will appear here', !!($('#tool-autoscroll') && $('#tool-autoscroll').checked));
+  renderLogTerminal($('#logs-console'), logsEntries.slice(-900), 'no log lines match', !S.logsFrozen && !!($('#logs-autoscroll') && $('#logs-autoscroll').checked));
+  const cnt = $('#logs-count');
+  if (cnt) cnt.textContent = logsEntries.length + ' / ' + S.logs.length + (S.logsFrozen ? ' · frozen' : '');
+}
+
+/* ================= accounts / history ================= */
+async function loadHistory() {
+  const h = S.hist;
+  if (h.loading) { h.reloadQueued = true; return; }
+  h.loading = true;
+  const seq = ++S.histSeq;
+  const params = new URLSearchParams();
+  if (h.filter && h.filter !== 'all') params.set('bucket', h.filter);
+  if (h.q) params.set('q', h.q);
+  params.set('limit', String(h.limit));
+  try {
+    const res = await api('/api/history?' + params.toString());
+    if (seq !== S.histSeq) return;
+    h.rows = Array.isArray(res.rows) ? res.rows : [];
+    h.buckets = res.buckets || h.buckets;
+    h.latest = res.latest || h.latest;
+    h.total = Number(res.total) || 0;
+    h.matched = Number(res.matched) || 0;
+    h.loaded = true;
+    if (S.state) {
+      S.state.history = { total: h.total, buckets: h.buckets, latest: h.latest };
+    }
+    schedule('histTiles'); schedule('history'); schedule('status');
+  } catch (e) {
+    toast('history failed: ' + e.message, 'err');
+  } finally {
+    h.loading = false;
+    if (h.reloadQueued) { h.reloadQueued = false; loadHistory(); }
+  }
+}
+function renderHistoryTiles() {
+  const h = S.hist;
+  const b = h.buckets || { valid: 0, locked: 0, invalid: 0, error: 0 };
+  const latest = h.latest || null;
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set('#ah-all', h.total || 0);
+  set('#ah-valid', b.valid || 0); set('#ah-locked', b.locked || 0); set('#ah-invalid', b.invalid || 0); set('#ah-error', b.error || 0);
+  set('#ah-valid-sub', latest ? latest.valid + ' unique accounts' : 'token works');
+  set('#ah-locked-sub', latest ? latest.locked + ' unique accounts' : 'needs phone / recovery');
+  set('#ah-invalid-sub', latest ? latest.invalid + ' unique accounts' : 'dead real tokens');
+  set('#ah-error-sub', latest ? latest.error + ' unique accounts' : 'no account created');
+  $$('#acc-tiles .tile[data-filter]').forEach((el) => el.classList.toggle('sel', el.dataset.filter === h.filter));
+  const ab = $('#nav-accounts-badge');
+  if (ab) ab.textContent = String(h.total || 0);
+}
+function renderHistory() {
+  const h = S.hist;
+  const body = $('#hist-body');
+  const meta = $('#hist-meta');
+  if (!body) return;
+  if (meta) meta.textContent = h.rows.length + ' shown · ' + h.matched + ' matched · ' + h.total + ' total';
+  S.histRows.clear();
+  for (const r of h.rows) S.histRows.set(String(r._row), r);
+  if (!h.rows.length) {
+    body.innerHTML = '<tr><td colspan="7"><div class="empty"><b>No matching records</b>' +
+      (h.filter !== 'all' || h.q ? 'Try clearing the bucket filter or search.' : 'Run the forge and finished accounts will be logged here.') + '</div></td></tr>';
+    return;
+  }
+  const html = h.rows.map((r) => {
+    const b = r._bucket || 'error';
+    const email = r.email || '';
+    const user = r.username || '';
+    return '<tr class="clickable" data-row="' + esc(r._row) + '">' +
+      '<td class="nowrap muted">' + esc(shortIso(r.ts)) + '</td>' +
+      '<td class="nowrap"><span class="pill p-' + esc(b) + '">' + esc(b) + '</span></td>' +
+      '<td class="wrap-any"><b>' + esc(email || '(no email)') + '</b>' + (user ? '<br><span class="dim">@' + esc(user) + '</span>' : '') + '</td>' +
+      '<td class="nowrap">' + esc(stageLabel(r.stage || '')) + '</td>' +
+      '<td class="nowrap">' + esc(r.discord_id || '-') + (r.joined ? ' <span class="pill p-valid">joined</span>' : '') + '</td>' +
+      '<td class="nowrap muted">' + esc(r.proxy || '-') + '</td>' +
+      '<td class="note-cell">' + esc(r.note || '') + '</td>' +
+      '</tr>';
+  }).join('');
+  body.innerHTML = html;
+}
+function openRecordModal(rec) {
+  const b = rec._bucket || 'error';
+  const rows = [];
+  const add = (k, v, copy) => {
+    if (v === undefined || v === null || v === '') return;
+    const s = (typeof v === 'object') ? JSON.stringify(v) : String(v);
+    const wide = s.length > 64 || typeof v === 'object';
+    rows.push('<div class="kv' + (wide ? ' wide' : '') + '"><span class="k">' + esc(k) + '</span><span class="v"><span>' + esc(s) + '</span>' +
+      (copy ? '<button class="copy-btn" type="button" data-copy="' + esc(s) + '">copy</button>' : '') + '</span></div>');
+  };
+  add('bucket', b);
+  add('email', rec.email, true);
+  add('password', rec.password, true);
+  add('username', rec.username, true);
+  add('global name', rec.global_name);
+  add('discord id', rec.discord_id, true);
+  add('token', rec.token, true);
+  add('stage', stageLabel(rec.stage || '') + (rec.stage ? '  [' + rec.stage + ']' : ''));
+  add('note', rec.note);
+  if (typeof rec.joined === 'boolean') add('joined', rec.joined ? 'yes' : 'no'); else add('joined', rec.joined);
+  add('phone', rec.phone);
+  if (typeof rec.phone_verified === 'boolean') add('phone verified', rec.phone_verified ? 'yes' : 'no');
+  add('phone provider', rec.phone_provider);
+  add('provider', rec.provider);
+  add('proxy', rec.proxy);
+  add('country', rec.country);
+  add('account tag', rec.account);
+  add('timestamp', rec.ts);
+  add('os', rec.os);
+  add('browser', rec.browser);
+  add('locale', rec.locale);
+  add('timezone', rec.timezone);
+  add('tls', rec.tls);
+  add('required action', rec.required_action);
+  add('register invite', rec.register_invite);
+  add('invite deferred', rec.invite_deferred);
+  add('gateway guilds', rec.gateway_guilds);
+  add('user agent', rec.user_agent);
+  add('fingerprint', rec.fingerprint);
+  add('installation', rec.installation);
+  add('profile', rec.profile);
+  add('stealth', rec.stealth);
+  const html = '<div class="row" style="margin-bottom:10px"><span class="pill p-' + esc(b) + '">' + esc(b) + '</span>' +
+    '<span class="dim">row #' + esc(rec._row) + ' · ' + esc(rec.ts || '') + '</span></div>' +
+    '<div class="kv-grid">' + rows.join('') + '</div>';
+  openModal('Record · ' + (rec.email || rec.username || rec.discord_id || 'account'), html);
+}
+
+/* ================= proxies ================= */
+function renderProxies() {
+  const pr = (S.state && S.state.proxies) || {};
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set('#pr-lines', pr.lines || 0);
+  set('#pr-unique', (pr.unique || 0) + ' unique');
+  set('#pr-sessions', pr.sessions || 0);
+  set('#pr-alive', pr.alive || 0);
+  set('#pr-dead', pr.dead || 0);
+  set('#pr-direct', pr.error ? '?' : (pr.direct_only ? 'YES' : (pr.configured ? 'no' : '-')));
+  set('#pr-smited', pr.smited || 0);
+  set('#pr-hot', (pr.hot || 0) + ' hot');
+  set('#pr-updated', 'snapshot ' + fmtClock(Date.now() / 1000));
+  const hint = $('#proxy-hint');
+  if (hint) {
+    const fmt = '<code>host:port:user:pass</code>, <code>user:pass@host:port</code>, <code>socks5://user:pass@host:port</code> or <code>http://user:pass@host:port</code>';
+    if (pr.error) {
+      hint.innerHTML = '<b class="err">Proxy pool could not load:</b> ' + esc(pr.error);
+    } else if (!pr.configured) {
+      hint.innerHTML = '<b>No proxies configured.</b> Add one exit per line to <code>input/proxies.txt</code> (' + fmt + '). ' +
+        'Without a proxy the forge runs on direct egress and hCaptcha solves usually fail because the solve IP does not match the submit IP.';
+    } else if (pr.direct_only || !(pr.alive > 0)) {
+      hint.innerHTML = '<b class="err">All configured exits are dead.</b> Every session failed its proxy check (SOCKS auth rejected, unreachable, or wrong credentials). ' +
+        'The pool falls back to direct egress, where hCaptcha rejects with <code>invalid-response</code> and registers end as errors. ' +
+        'Paste a fresh working line into <code>input/proxies.txt</code> (' + fmt + '), then press <b>Test proxies now</b>. ' +
+        'Format tip: the Vital Data line currently in the file is being rejected by the SOCKS server itself (auth failure), so the credentials need to be renewed or replaced.';
+    } else {
+      hint.innerHTML = '<b class="ok">Pool healthy:</b> ' + esc(pr.alive) + ' of ' + esc(pr.sessions) + ' session(s) alive from ' + esc(pr.lines) +
+        ' line(s). Dead exits are skipped at runtime. <b>Test proxies now</b> re-probes every session and rewrites pool health.';
+    }
+  }
+  const body = $('#proxy-body');
+  if (!body) return;
+  const items = Array.isArray(pr.items) ? pr.items : [];
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="9"><div class="empty"><b>No exits</b>' +
+      (pr.error ? esc(pr.error) : 'Add proxy lines to input/proxies.txt and press Test proxies now.') + '</div></td></tr>';
+    return;
+  }
+  const html = items.map((it) => {
+    let stateHtml;
+    if (it.healthy) stateHtml = '<span class="pill p-valid">alive</span>';
+    else if (it.dead) stateHtml = '<span class="pill p-error">dead</span>';
+    else stateHtml = '<span class="pill">cold</span>';
+    return '<tr>' +
+      '<td class="wrap-any"><span class="dim">#' + esc(it.session || '') + '</span> <b>' + esc(it.proxy) + '</b>' + (it.leased ? ' <span class="pill p-active">leased</span>' : '') + '</td>' +
+      '<td class="nowrap">' + stateHtml + '</td>' +
+      '<td>' + esc(it.ok) + '</td>' +
+      '<td>' + esc(it.fail) + '</td>' +
+      '<td>' + esc(it.active) + '</td>' +
+      '<td>' + (it.cooldown_left > 0 ? fmtDur(it.cooldown_left) : '-') + '</td>' +
+      '<td>' + (it.smite_left > 0 ? fmtDur(it.smite_left) : '-') + '</td>' +
+      '<td>' + (it.hot_left > 0 ? fmtDur(it.hot_left) : '-') + '</td>' +
+      '<td class="muted wrap-any">' + esc(it.dead || '') + '</td>' +
+      '</tr>';
+  }).join('');
+  body.innerHTML = html;
+}
+
+/* ================= tools ================= */
+const TOOLS = [
+  { name: 'check', title: 'Check valid.txt', desc: 'Re-verify every token in output/valid.txt. Dead or locked ones are moved to their buckets.', workers: true },
+  { name: 'recover', title: 'Recover locked.txt', desc: 'Re-check output/locked.txt. Tokens that now work move to valid.txt.', workers: true },
+  { name: 'relogin', title: 'Relogin invalid.txt', desc: 'Log back into dead accounts using their stored email and profile. Live ones move to valid.txt.', workers: true },
+  { name: 'join', title: 'Join invite', desc: 'Make every token in output/valid.txt join a Discord server invite.', workers: true, invite: true },
+  { name: 'join-pending', title: 'Drain join queue', desc: 'Join aged accounts in input/join_queue.json whose delay has elapsed.', workers: true },
+  { name: 'phone', title: 'Phone verify', desc: 'Run SMS verification for tokens that are waiting on phone verification.', workers: true },
+  { name: 'proxies', title: 'Check proxies', desc: 'Probe every proxy session with the live checker and refresh pool health.', workers: false },
+];
+function buildToolCards() {
+  const grid = $('#tool-grid');
+  if (!grid || grid.dataset.ready === '1') return;
+  grid.dataset.ready = '1';
+  grid.innerHTML = TOOLS.map((t) => {
+    const w = t.workers
+      ? '<label for="tool-workers-' + t.name + '">workers</label><input type="number" id="tool-workers-' + t.name + '" min="1" max="64" value="4">'
+      : '<span class="dim" style="font-size:10.5px">uses the pool checker</span>';
+    const inv = t.invite
+      ? '<div class="tool-args"><label for="tool-invite-join">invite</label><input type="text" id="tool-invite-join" placeholder="https://discord.gg/... or code" autocomplete="off"></div>'
+      : '';
+    return '<div class="tool-card">' +
+      '<h4><i></i>' + esc(t.title) + '</h4>' +
+      '<p>' + esc(t.desc) + '</p>' + inv +
+      '<div class="tool-args">' + w + '</div>' +
+      '<button class="btn btn-sm run-tool" type="button" data-tool="' + t.name + '">Run</button>' +
+      '</div>';
+  }).join('');
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.run-tool');
+    if (!btn || btn.disabled) return;
+    runTool(btn.dataset.tool);
+  });
+  const inv = $('#tool-invite-join');
+  if (inv && S.state && S.state.config && S.state.config.auto_join_url) inv.placeholder = S.state.config.auto_join_url;
+}
+function renderTools() {
+  buildToolCards();
+  renderToolStatus();
+}
+function renderToolStatus() {
+  buildToolCards();
+  const status = S.status || 'idle';
+  const busy = busyStatus();
+  const tool = S.tool || null;
+  const pill = $('#tool-state-pill');
+  const runningTool = status === 'tool' && S.activeTask && S.activeTask.startsWith('tool:') ? S.activeTask.slice(5) : '';
+  if (pill) {
+    pill.className = 'pill ' + (runningTool ? 'p-warn' : (status === 'running' || status === 'stopping' ? 'p-active' : 'p-muted'));
+    pill.textContent = runningTool ? ('running ' + runningTool) : (status === 'tool' ? 'tool' : status);
+  }
+  const box = $('#tool-status');
+  if (box) {
+    if (runningTool) {
+      const started = (tool && tool.started_at) ? tool.started_at : Date.now() / 1000;
+      const label = (tool && tool.name === runningTool) ? (S.TOOL_LABELS[runningTool] || runningTool) : runningTool;
+      box.innerHTML = '<span class="spinner"></span><span><b>' + esc(label) + '</b> running · ' + fmtDur(Math.max(0, Date.now() / 1000 - started)) +
+        ' elapsed · output streams into the console below and the live log.</span>';
+    } else if (status === 'running' || status === 'stopping') {
+      box.innerHTML = '<span class="warn">Forge is ' + esc(status) + ' - tool runs wait until the forge finishes.</span>';
+    } else {
+      box.textContent = 'No tool running. Pick a tool below and press Run. Tasks run one at a time.';
+    }
+  }
+  const last = $('#tool-last');
+  if (last) {
+    if (tool && tool.finished_at && tool.name) {
+      const label = S.TOOL_LABELS[tool.name] || tool.name;
+      const ok = tool.rc === 0 || tool.rc === null;
+      let html = 'Last: <b>' + esc(label) + '</b> · <span class="' + (ok ? 'ok' : 'warn') + '">rc=' + esc(tool.rc) + '</span>' +
+        (tool.duration != null ? ' · ' + esc(tool.duration) + 's' : '') + ' · finished ' + fmtClock(tool.finished_at);
+      if (tool.error) html += ' · <span class="err">' + esc(tool.error) + '</span>';
+      last.innerHTML = html;
+    } else {
+      last.textContent = 'No tool has finished yet this session.';
+    }
+  }
+  $$('.run-tool').forEach((btn) => {
+    const isThis = runningTool && btn.dataset.tool === runningTool;
+    btn.disabled = busy;
+    btn.classList.toggle('btn-warn', isThis);
+    btn.textContent = isThis ? 'running...' : (btn.dataset.tool === 'proxies' ? 'Test proxies' : 'Run');
+  });
+  const inv = $('#tool-invite-join');
+  if (inv && S.state && S.state.config && S.state.config.auto_join_url && !inv.value && !inv.dataset.touched) {
+    inv.placeholder = S.state.config.auto_join_url;
+  }
+}
+async function runTool(name) {
+  if (busyStatus()) { toast('another task is already running', 'warn'); return; }
+  if (!S.TOOL_LABELS[name]) { toast('unknown tool', 'err'); return; }
+  const body = { name: name };
+  const wEl = $('#tool-workers-' + name);
+  if (wEl) body.workers = clamp(parseInt(wEl.value, 10) || 4, 1, 64);
+  if (name === 'join') {
+    const iEl = $('#tool-invite-join');
+    const inv = (iEl && iEl.value.trim()) || '';
+    if (!inv) { toast('paste an invite link or code first', 'warn'); if (iEl) iEl.focus(); return; }
+    body.invite = inv;
+  }
+  const preSeq = S.logSeq;
+  try {
+    const res = await api('/api/tool', { method: 'POST', body: body });
+    S.status = 'tool';
+    S.activeTask = 'tool:' + name;
+    if (S.toolStartEventFor !== name) {
+      S.tool = { name: name, started_at: Date.now() / 1000, finished_at: null, rc: null, error: '' };
+      S.toolLogStartSeq = preSeq;
+      S.toolClearedSeq = preSeq;
+    }
+    schedule('status'); schedule('tools'); schedule('plan'); schedule('logs');
+    toast('tool started: ' + (S.TOOL_LABELS[name] || name), 'info');
+    if (res && res.ok === false) toast(res.error || 'tool failed to start', 'err');
+  } catch (e) {
+    toast('tool failed to start: ' + e.message, 'err');
+  }
+}
+
+/* ================= modal ================= */
+function openModal(title, html) {
+  const m = $('#modal');
+  if (!m) return;
+  $('#modal-title').textContent = title;
+  $('#modal-body').innerHTML = html;
+  m.classList.remove('hidden');
+}
+function closeModal() {
+  const m = $('#modal');
+  if (m) m.classList.add('hidden');
+}
+
+/* ================= config view ================= */
+function renderConfig() {
+  const st = S.state;
+  if (!st) return;
+  const detail = st.config_detail || { groups: [], problems: [] };
+  const problems = detail.problems || [];
+  const pb = $('#cfg-problems');
+  if (pb) {
+    if (problems.length) {
+      pb.innerHTML = '<div class="alert a-error"><span class="a-ico">!</span><div class="a-body">' +
+        '<div class="a-title">' + problems.length + ' config problem(s) - forge is blocked until fixed</div>' +
+        '<div class="a-detail">' + problems.map((p) => esc(p)).join('<br>') + '</div></div></div>';
+    } else {
+      pb.innerHTML = '<div class="alert a-info"><span class="a-ico">i</span><div class="a-body">' +
+        '<div class="a-title">Config is valid</div><div class="a-detail">config_report() returned no problems. ' +
+        'Edit config.json directly, then press Reload state.</div></div></div>';
+    }
+  }
+  const paths = st.paths || {};
+  const pathsEl = $('#cfg-paths');
+  if (pathsEl) {
+    const items = [['config.json', paths.config], ['input dir', paths.input], ['output dir', paths.output]];
+    pathsEl.innerHTML = items.map((it) =>
+      '<div class="kv"><span class="k">' + esc(it[0]) + '</span><span class="v"><span class="wrap-any">' + esc(it[1] || '-') + '</span></span></div>').join('');
+  }
+  const filesEl = $('#cfg-files');
+  if (filesEl) {
+    const files = Array.isArray(st.files) ? st.files : [];
+    filesEl.innerHTML = files.map((f) =>
+      '<tr><td class="wrap-any">' + esc(f.path || f.name) + '</td>' +
+      '<td class="nowrap">' + (f.bucket ? '<span class="pill p-info">bucket</span>' : '<span class="pill">state</span>') + '</td>' +
+      '<td>' + (f.lines == null ? '-' : esc(f.lines)) + '</td>' +
+      '<td class="nowrap">' + fmtBytes(f.size) + '</td>' +
+      '<td class="nowrap muted">' + (f.mtime ? fmtDateTime(f.mtime) : '-') + '</td></tr>').join('');
+  }
+  const groupsEl = $('#cfg-groups');
+  if (groupsEl) {
+    const groups = Array.isArray(detail.groups) ? detail.groups : [];
+    groupsEl.innerHTML = groups.map((g) => {
+      const rows = (g.items || []).map((it) => {
+        let cls = 'v';
+        let val = it.value;
+        if (it.bool) { cls += it.on ? ' on' : ' off'; val = it.on ? 'ON' : 'OFF'; }
+        else if (it.empty) { cls += ' empty'; val = '-'; }
+        return '<div class="cfg-row"><span class="k">' + esc(it.key) + '</span><span class="' + cls + '">' + esc(val) +
+          (it.secret ? ' <span class="dim" title="masked secret">*</span>' : '') + '</span></div>';
+      }).join('');
+      return '<div class="cfg-group"><h4>' + esc(g.title) + '</h4>' + rows + '</div>';
+    }).join('');
+  }
+}
+
+/* ================= forge actions ================= */
+async function startForge() {
+  if (busyStatus()) { toast('another task is already running', 'warn'); return; }
+  const input = $('#count-input');
+  let count = effectiveCount();
+  if (input && String(input.value).trim() === '') {
+    count = Number((S.state && S.state.config && S.state.config.count) || 0) || 0;
+  }
+  const btn = $('#btn-start');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/start', { method: 'POST', body: { count: count } });
+    S.run = res.run || S.run;
+    S.lastRun = null;
+    S.status = 'running';
+    S.activeTask = 'forge';
+    S.accounts.clear();
+    S.accDirtyAt = Date.now();
+    schedule('run'); schedule('status'); schedule('accounts'); schedule('plan'); schedule('logs');
+    toast('forge started: ' + (count === 0 ? 'unlimited' : count + ' account(s)'), 'ok');
+  } catch (e) {
+    toast('start failed: ' + e.message, 'err');
+  } finally {
+    renderLaunchState();
+  }
+}
+async function stopForge() {
+  try {
+    const res = await api('/api/stop', { method: 'POST', body: {} });
+    if (res.stopping) {
+      S.status = 'stopping';
+      if (S.run) S.run.stop_requested = true;
+      schedule('status'); schedule('run'); schedule('plan');
+      toast('stop requested - cancelling in-flight accounts', 'warn');
+    } else {
+      toast('nothing is running', 'info');
+    }
+  } catch (e) {
+    toast('stop failed: ' + e.message, 'err');
+  }
+}
+
+/* ================= navigation ================= */
+const VIEWS = ['forge', 'accounts', 'proxies', 'tools', 'config', 'logs'];
+function switchView(name) {
+  if (!VIEWS.includes(name)) name = 'forge';
+  S.view = name;
+  $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+  try { history.replaceState(null, '', '#' + name); } catch (_) {}
+  if (name === 'accounts') loadHistory();
+  else if (name === 'proxies') schedule('proxies');
+  else if (name === 'config') schedule('config');
+  else if (name === 'tools') { schedule('tools'); schedule('logs'); }
+  else if (name === 'logs') schedule('logs');
+  window.scrollTo(0, 0);
+}
+
+/* ================= init ================= */
+function initNav() {
+  $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+}
+function initForgeControls() {
+  const input = $('#count-input');
+  if (input) {
+    input.addEventListener('input', () => {
+      const raw = input.value.trim();
+      S.countTouched = true;
+      if (raw === '') S.count = 0;
+      else { const n = parseInt(raw, 10); S.count = Math.max(0, isNaN(n) ? 0 : n); }
+      $$('#presets .preset-btn').forEach((b) => b.classList.toggle('sel', Number(b.dataset.count) === effectiveCount()));
+      schedule('plan');
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); startForge(); }
+    });
+    input.addEventListener('blur', () => { syncCountInputs(); });
+  }
+  const dec = $('#count-dec');
+  if (dec) dec.addEventListener('click', () => setCount(effectiveCount() - 1));
+  const inc = $('#count-inc');
+  if (inc) inc.addEventListener('click', () => setCount(effectiveCount() + 1));
+  const presets = $('#presets');
+  if (presets) presets.addEventListener('click', (e) => {
+    const b = e.target.closest('.preset-btn');
+    if (b) setCount(Number(b.dataset.count));
+  });
+  const start = $('#btn-start');
+  if (start) start.addEventListener('click', startForge);
+  const stop = $('#btn-stop');
+  if (stop) stop.addEventListener('click', stopForge);
+  const tagSel = $('#forge-log-tag');
+  if (tagSel) tagSel.addEventListener('change', () => schedule('logs'));
+  const auto = $('#forge-log-autoscroll');
+  if (auto) auto.addEventListener('change', () => schedule('logs'));
+  const clearBtn = $('#forge-log-clear');
+  if (clearBtn) clearBtn.addEventListener('click', () => { S.forgeClearedSeq = S.logSeq; schedule('logs'); });
+  const jump = $('#btn-flush-log');
+  if (jump) jump.addEventListener('click', () => { const el = $('#forge-log'); if (el) el.scrollTop = el.scrollHeight; });
+}
+function initHistoryControls() {
+  const search = $('#hist-search');
+  let t = null;
+  if (search) search.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { S.hist.q = search.value.trim(); loadHistory(); }, 220);
+  });
+  const limit = $('#hist-limit');
+  if (limit) limit.addEventListener('change', () => { S.hist.limit = parseInt(limit.value, 10) || 300; loadHistory(); });
+  const refresh = $('#hist-refresh');
+  if (refresh) refresh.addEventListener('click', () => loadHistory());
+  const tiles = $('#acc-tiles');
+  if (tiles) tiles.addEventListener('click', (e) => {
+    const tile = e.target.closest('.tile[data-filter]');
+    if (!tile) return;
+    S.hist.filter = tile.dataset.filter || 'all';
+    $$('#acc-tiles .tile[data-filter]').forEach((el) => el.classList.toggle('sel', el.dataset.filter === S.hist.filter));
+    loadHistory();
+  });
+  const body = $('#hist-body');
+  if (body) body.addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-row]');
+    if (!tr) return;
+    const rec = S.histRows.get(String(tr.dataset.row));
+    if (rec) openRecordModal(rec);
+  });
+}
+function downloadLogs() {
+  const lines = S.logs.map((l) => '[' + fmtDateTime(l.ts) + '] [' + tagOf(l.tag) + '] [' + (l.thread || '-') + '] ' + l.msg);
+  if (!lines.length) { toast('no logs to download', 'warn'); return; }
+  const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  const d = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = 'doombot-session-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+    pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.log';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function initLogControls() {
+  const ls = $('#logs-search');
+  if (ls) ls.addEventListener('input', () => scheduleLogs());
+  const lt = $('#logs-tag');
+  if (lt) lt.addEventListener('change', () => schedule('logs'));
+  const lp = $('#logs-pause');
+  if (lp) lp.addEventListener('change', () => {
+    S.logsFrozen = lp.checked;
+    if (lp.checked) S.logsFrozenSeq = S.logSeq;
+    schedule('logs');
+  });
+  const la = $('#logs-autoscroll');
+  if (la) la.addEventListener('change', () => schedule('logs'));
+  const lc = $('#logs-clear');
+  if (lc) lc.addEventListener('click', () => { S.logsClearedSeq = S.logSeq; schedule('logs'); });
+  const ld = $('#logs-download');
+  if (ld) ld.addEventListener('click', downloadLogs);
+  const tc = $('#tool-console-clear');
+  if (tc) tc.addEventListener('click', () => { S.toolClearedSeq = S.logSeq; schedule('logs'); });
+  const ta = $('#tool-autoscroll');
+  if (ta) ta.addEventListener('change', () => schedule('logs'));
+}
+function initMisc() {
+  document.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-action]');
+    if (act) {
+      const a = act.dataset.action;
+      if (a === 'check-proxies') runTool('proxies');
+      else if (a === 'goto-proxies') switchView('proxies');
+      else if (a === 'goto-config') switchView('config');
+      else if (a === 'goto-forge') switchView('forge');
+      return;
+    }
+    const copyBtn = e.target.closest('.copy-btn');
+    if (copyBtn) { copyText(copyBtn.dataset.copy || '', copyBtn); return; }
+    if (e.target && e.target.id === 'modal') closeModal();
+  });
+  const mc = $('#modal-close');
+  if (mc) mc.addEventListener('click', closeModal);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const m = $('#modal');
+      if (m && !m.classList.contains('hidden')) closeModal();
+    }
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'tool-invite-join') e.target.dataset.touched = '1';
+  });
+  const prCheck = $('#btn-check-proxies');
+  if (prCheck) prCheck.addEventListener('click', () => runTool('proxies'));
+  const prRefresh = $('#pr-refresh');
+  if (prRefresh) prRefresh.addEventListener('click', () => { refreshState(false); schedule('proxies'); });
+  const cfgRefresh = $('#cfg-refresh');
+  if (cfgRefresh) cfgRefresh.addEventListener('click', async () => {
+    await refreshState(true);
+    toast('state reloaded from disk', 'ok');
+  });
+}
+function startClock() {
+  const tick = () => {
+    const el = $('#top-clock');
+    if (el) el.textContent = fmtClock(Date.now() / 1000);
+    if (S.status === 'running' || S.status === 'stopping') schedule('accounts');
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+async function boot() {
+  initTheme();
+  initNav();
+  initForgeControls();
+  initHistoryControls();
+  initLogControls();
+  initMisc();
+  startClock();
+  const hash = (location.hash || '').replace('#', '');
+  if (VIEWS.includes(hash)) switchView(hash);
+  setConn('down');
+  await refreshState(true);
+  connectSSE();
+  setInterval(watchdog, 1000);
+  ['status', 'run', 'plan', 'alerts', 'accounts', 'logs', 'tools', 'proxies', 'config', 'histTiles'].forEach(schedule);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+</script>
+</body>
+</html>

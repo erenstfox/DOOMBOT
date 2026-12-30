@@ -1,0 +1,21 @@
+# local secrets + runtime data (never commit)
+config.json
+input/
+output/
+
+# local agent / session notes
+AGENTS.md
+progress.md
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
