@@ -5,8 +5,11 @@ Serves a single-page control room on http://127.0.0.1:PORT:
                 watch progress, live account cards, stage pipeline and log stream
   * Accounts  - browse output/accounts.jsonl with bucket/search filters + details
   * Proxies   - pool health, per-exit state, live proxy check
+  * Emails    - register account emails + IMAP inboxes (input/mailboxes.json),
+                preview inbox messages / new-location links, queue custom emails
+                for forging, relogin a single account by email
   * Tools     - run --check / --recover / --relogin / --join / --join-pending /
-                --phone / proxy check in the background with captured output
+                --phone / --mail / proxy check in the background with captured output
   * Config    - effective config (secrets masked), config_report problems, files
   * Logs      - full session log with search/filter/download
 
@@ -65,12 +68,15 @@ TOOL_LABELS = {
     "check": "Check valid.txt",
     "recover": "Recover locked.txt",
     "relogin": "Relogin invalid.txt",
+    "mail": "Fetch mailbox mail",
     "join": "Join invite",
     "join-pending": "Drain join queue",
     "phone": "Phone verify",
     "proxies": "Check proxies",
 }
 TOOL_NAMES = tuple(TOOL_LABELS)
+
+MAILBOX_PROVIDER_CHOICES = ("auto", "imap", "tempmail", "tempmailio", "mailcow", "hotmail007")
 
 
 # --------------------------------------------------------------------------- #
@@ -177,7 +183,8 @@ def _config_detail(engine, cfg: dict[str, Any], problems: list[str]) -> dict[str
     return {"groups": grouped, "problems": list(problems)}
 
 
-def _health(cfg: dict[str, Any], problems: list[str], proxies: dict[str, Any]) -> list[dict[str, str]]:
+def _health(cfg: dict[str, Any], problems: list[str], proxies: dict[str, Any],
+            mailboxes: Optional[dict[str, Any]] = None) -> list[dict[str, str]]:
     alerts: list[dict[str, str]] = []
     for item in problems:
         alerts.append({"level": "error", "title": "Config problem", "detail": str(item)})
@@ -211,6 +218,16 @@ def _health(cfg: dict[str, Any], problems: list[str], proxies: dict[str, Any]) -
             "level": "info", "title": "Phone verification is ON",
             "detail": f"provider={cfg.get('PHONE_PROVIDER')} - gated tokens will try SMS verification.",
         })
+    if isinstance(mailboxes, dict):
+        pool_n = int(mailboxes.get("forge_pool") or 0)
+        if pool_n > 0:
+            alerts.append({
+                "level": "info",
+                "title": f"Custom email pool: {pool_n} unused mailbox(es) ready",
+                "detail": "Emails flagged 'use for forge' in the Emails tab are claimed before "
+                          "generated inboxes. Their new-location / verification mail is read from "
+                          "the registered inbox.",
+            })
     return alerts
 
 
@@ -231,8 +248,8 @@ def _files_info(engine) -> list[dict[str, Any]]:
                 lines = 0
         out.append({"name": name, "size": size, "mtime": mtime, "lines": lines,
                     "path": os.path.relpath(p, engine.HERE), "bucket": True})
-    for name in ("proxies.txt", "join_queue.json", "stealth_state.json", "proxy_state.json",
-                 "fingerprints.txt"):
+    for name in ("proxies.txt", "mailboxes.json", "join_queue.json", "stealth_state.json",
+                 "proxy_state.json", "fingerprints.txt"):
         p = os.path.join(engine.INPUT_DIR, name)
         try:
             st = os.stat(p)
@@ -414,6 +431,226 @@ def _proxies_payload(engine) -> dict[str, Any]:
         "direct_only": bool(getattr(pool, "direct_only", False)),
         "items": items,
     }
+
+
+# --------------------------------------------------------------------------- #
+# custom mailboxes (input/mailboxes.json)
+#
+# He registers the email each account belongs to + where its inbox lives
+# (IMAP host/app password, or the provider that holds the address). The engine
+# reads verification and "new login location" mail from there. Passwords are
+# never returned by the API - only a password_set flag.
+# --------------------------------------------------------------------------- #
+
+
+def _truthy(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on", "y")
+    return bool(value)
+
+
+def _mailbox_entries(engine) -> list[dict[str, Any]]:
+    fn = getattr(engine, "load_custom_mailboxes", None)
+    if callable(fn):
+        try:
+            raw = fn()
+            if isinstance(raw, list):
+                return [dict(e) for e in raw if isinstance(e, dict)]
+        except Exception:
+            pass
+    path = os.path.join(str(getattr(engine, "INPUT_DIR", "") or ""), "mailboxes.json")
+    try:
+        with open(path, "r", encoding="utf-8-sig") as fh:
+            data = json.load(fh)
+        raw = data.get("mailboxes") if isinstance(data, dict) else data
+        return [dict(e) for e in (raw or []) if isinstance(e, dict)]
+    except Exception:
+        return []
+
+
+def _mailbox_item(entry: dict[str, Any]) -> dict[str, Any]:
+    provider = str(entry.get("provider") or "auto")
+    host = str(entry.get("host") or "")
+    try:
+        port = int(entry.get("port") or 993)
+    except (TypeError, ValueError):
+        port = 993
+    if provider == "imap":
+        via = f"imap {host}:{port}".strip()
+    elif provider in ("", "auto"):
+        via = "configured provider"
+    else:
+        via = provider
+    return {
+        "email": str(entry.get("email") or ""),
+        "provider": provider or "auto",
+        "host": host,
+        "port": port,
+        "user": str(entry.get("user") or ""),
+        "folder": str(entry.get("folder") or "INBOX"),
+        "note": str(entry.get("note") or ""),
+        "password_set": bool(entry.get("password")),
+        "use_for_forge": bool(entry.get("use_for_forge")),
+        "used": bool(entry.get("used")),
+        "added_at": entry.get("added_at"),
+        "used_at": entry.get("used_at"),
+        "read_via": via,
+    }
+
+
+def _mailboxes_payload(engine) -> dict[str, Any]:
+    entries = [e for e in _mailbox_entries(engine) if "@" in str(e.get("email") or "")]
+    items = [_mailbox_item(e) for e in entries]
+    return {
+        "total": len(items),
+        "forge_pool": sum(1 for e in entries if e.get("use_for_forge") and not e.get("used")),
+        "forge_queued": sum(1 for e in entries if e.get("use_for_forge")),
+        "providers": list(MAILBOX_PROVIDER_CHOICES),
+        "items": items,
+    }
+
+
+def _save_mailbox_entries(engine, entries: list[dict[str, Any]]) -> None:
+    fn = getattr(engine, "save_custom_mailboxes", None)
+    if callable(fn):
+        fn(entries)
+        return
+    path = os.path.join(str(engine.INPUT_DIR), "mailboxes.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"mailboxes": entries}, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
+def _normalize_mailbox_body(engine, body: dict[str, Any],
+                            existing: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    email = str(body.get("email") or "").strip().lower()
+    if "@" not in email or " " in email or email.startswith("@") or email.endswith("@"):
+        raise ValueError("a valid email address is required")
+    host = str(body.get("host") or "").strip()
+    alias = {
+        "": "auto", "auto": "auto", "custom": "imap", "gmail": "imap", "outlook": "imap",
+        "imap": "imap", "imaps": "imap", "imap_ssl": "imap",
+        "tempmail": "tempmail", "tempmailio": "tempmailio",
+        "mailcow": "mailcow", "hotmail007": "hotmail007",
+    }
+    raw_provider = str(body.get("provider") or "").strip().lower()
+    if raw_provider not in alias:
+        raise ValueError(f"unknown mailbox provider: {raw_provider}")
+    provider = alias[raw_provider]
+    if provider == "auto" and host:
+        provider = "imap"
+    try:
+        port = int(body.get("port") or 993)
+    except (TypeError, ValueError):
+        raise ValueError("port must be an integer between 1 and 65535")
+    port = max(1, min(65535, port))
+    password = str(body.get("password") or "")
+    if not password and existing:
+        password = str(existing.get("password") or "")
+    if provider == "imap":
+        if not host:
+            raise ValueError("IMAP host is required for an IMAP mailbox (e.g. imap.gmail.com)")
+        if not password:
+            raise ValueError("mailbox password / app password is required")
+    if "use_for_forge" in body:
+        use_for_forge = _truthy(body.get("use_for_forge"))
+    else:
+        use_for_forge = bool(existing.get("use_for_forge")) if existing else False
+    entry: dict[str, Any] = {
+        "email": email,
+        "provider": provider,
+        "host": host,
+        "port": port,
+        "user": str(body.get("user") or "").strip(),
+        "password": password,
+        "folder": str(body.get("folder") or "").strip() or "INBOX",
+        "note": str(body.get("note") or "").strip()[:200],
+        "use_for_forge": use_for_forge,
+        "used": (bool(existing.get("used")) if existing else False),
+        "added_at": (existing.get("added_at") if existing and existing.get("added_at") else time.time()),
+        "used_at": (existing.get("used_at") if existing else None),
+    }
+    norm = getattr(engine, "_norm_mailbox_entry", None)
+    if callable(norm):
+        try:
+            cleaned = norm(entry)
+            if isinstance(cleaned, dict):
+                entry = cleaned
+        except Exception:
+            pass
+    return entry
+
+
+def _upsert_mailbox(engine, body: dict[str, Any]) -> dict[str, Any]:
+    entries = _mailbox_entries(engine)
+    email = str(body.get("email") or "").strip().lower()
+    existing = next((e for e in entries
+                     if str(e.get("email") or "").strip().lower() == email), None)
+    entry = _normalize_mailbox_body(engine, body, existing)
+    target = str(entry.get("email") or "").strip().lower()
+    replaced = False
+    for idx, old in enumerate(entries):
+        if str(old.get("email") or "").strip().lower() == target:
+            entries[idx] = entry
+            replaced = True
+            break
+    if not replaced:
+        entries.append(entry)
+    _save_mailbox_entries(engine, entries)
+    return _mailbox_item(entry)
+
+
+def _delete_mailbox(engine, email: str) -> dict[str, Any]:
+    key = str(email or "").strip().lower()
+    if not key:
+        raise ValueError("email is required")
+    entries = _mailbox_entries(engine)
+    kept = [e for e in entries if str(e.get("email") or "").strip().lower() != key]
+    if len(kept) == len(entries):
+        raise ValueError(f"{key} is not a registered mailbox")
+    _save_mailbox_entries(engine, kept)
+    return {"ok": True, "deleted": key, "total": len(kept)}
+
+
+def _requeue_mailbox(engine, email: str) -> dict[str, Any]:
+    key = str(email or "").strip().lower()
+    if not key:
+        raise ValueError("email is required")
+    entries = _mailbox_entries(engine)
+    found: Optional[dict[str, Any]] = None
+    for e in entries:
+        if str(e.get("email") or "").strip().lower() == key:
+            e["used"] = False
+            e["used_at"] = None
+            found = e
+            break
+    if found is None:
+        raise ValueError(f"{key} is not a registered mailbox")
+    _save_mailbox_entries(engine, entries)
+    return {"ok": True, "item": _mailbox_item(found)}
+
+
+def _fetch_mailbox(engine, email: str, limit: Any = 10) -> dict[str, Any]:
+    key = str(email or "").strip().lower()
+    if "@" not in key:
+        raise ValueError("a registered email address is required")
+    entries = _mailbox_entries(engine)
+    if not any(str(e.get("email") or "").strip().lower() == key for e in entries):
+        raise ValueError(f"{key} is not a registered mailbox - add it in the Emails tab first")
+    try:
+        lim = max(1, min(30, int(limit or 10)))
+    except (TypeError, ValueError):
+        lim = 10
+    fn = getattr(engine, "mailbox_messages", None)
+    if callable(fn):
+        res = fn(key, lim)
+        if not isinstance(res, dict):
+            res = {"ok": False, "error": "mailbox fetch returned no data", "email": key}
+        return res
+    return {"ok": False, "error": "engine does not support mailbox fetch", "email": key}
 
 
 class _CaptureStream:
@@ -885,6 +1122,16 @@ class WebHub:
         invite = str(params.get("invite") or "").strip()
         if name == "join" and not invite:
             raise ValueError("invite link or code is required")
+        email = str(params.get("email") or "").strip()
+        password = str(params.get("password") or "")
+        if name == "relogin" and email and "@" not in email:
+            raise ValueError("relogin email must be a valid email address")
+        if name == "mail":
+            if not email:
+                raise ValueError("email is required for the mail tool")
+            if not any(str(e.get("email") or "").strip().lower() == email.lower()
+                       for e in _mailbox_entries(self.engine)):
+                raise ValueError(f"{email} is not a registered mailbox - add it in the Emails tab first")
         with self.lock:
             if self.status in ("running", "stopping", "tool"):
                 raise RuntimeError("another task is already running")
@@ -897,11 +1144,12 @@ class WebHub:
         self.publish("tool_start", {"name": name, "label": TOOL_LABELS.get(name, name),
                                     "started_at": time.time()})
         self.publish("status", payload)
-        threading.Thread(target=self._tool_worker, args=(name, workers, invite),
+        threading.Thread(target=self._tool_worker, args=(name, workers, invite, email, password),
                          daemon=True).start()
         return {"ok": True, "tool": name}
 
-    def _tool_worker(self, name: str, workers: int, invite: str) -> None:
+    def _tool_worker(self, name: str, workers: int, invite: str,
+                     email: str = "", password: str = "") -> None:
         d = self.engine
         started = time.time()
         rc: Any = 0
@@ -919,7 +1167,12 @@ class WebHub:
                     elif name == "recover":
                         rc = d.recheck_accounts("locked", workers)
                     elif name == "relogin":
-                        rc = d.relogin_accounts(workers)
+                        if email:
+                            rc = d.relogin_accounts(workers, email=email, password=password)
+                        else:
+                            rc = d.relogin_accounts(workers)
+                    elif name == "mail":
+                        rc = d.show_mailbox(email)
                     elif name == "join":
                         rc = d.join_accounts(invite, workers)
                     elif name == "join-pending":
@@ -988,6 +1241,7 @@ class WebHub:
             seq = self.seq
         cfg, problems = _read_config(d)
         proxies = _proxies_payload(d)
+        mailboxes = _mailboxes_payload(d)
         history = _load_history(d, self)
         queue_items: list[dict[str, Any]] = []
         try:
@@ -1020,8 +1274,9 @@ class WebHub:
             "seq": seq,
             "config": _config_summary(d, cfg),
             "config_detail": _config_detail(d, cfg, problems),
-            "health": _health(cfg, problems, proxies),
+            "health": _health(cfg, problems, proxies, mailboxes),
             "proxies": proxies,
+            "mailboxes": mailboxes,
             "history": {"total": history["total"], "buckets": history["buckets"],
                         "latest": history["latest"]},
             "join_queue": join_queue,
@@ -1103,6 +1358,8 @@ def make_handler(hub: WebHub, engine, html_bytes: bytes):
                     self._json(200, hub.history(bucket=bucket, q=q, limit=limit))
                 elif path == "/api/proxies":
                     self._json(200, _proxies_payload(engine))
+                elif path == "/api/mailboxes":
+                    self._json(200, _mailboxes_payload(engine))
                 elif path == "/api/logs":
                     with hub.lock:
                         logs = list(hub.logs)[-2000:]
@@ -1170,6 +1427,22 @@ def make_handler(hub: WebHub, engine, html_bytes: bytes):
                     self._json(200, res)
                 elif path == "/api/proxies/check":
                     res = hub.start_tool("proxies", body)
+                    self._json(200, res)
+                elif path == "/api/mailboxes":
+                    item = _upsert_mailbox(engine, body)
+                    self._json(200, {"ok": True, "item": item,
+                                     "mailboxes": _mailboxes_payload(engine)})
+                elif path == "/api/mailboxes/delete":
+                    res = _delete_mailbox(engine, str(body.get("email") or ""))
+                    res["mailboxes"] = _mailboxes_payload(engine)
+                    self._json(200, res)
+                elif path == "/api/mailboxes/requeue":
+                    res = _requeue_mailbox(engine, str(body.get("email") or ""))
+                    res["mailboxes"] = _mailboxes_payload(engine)
+                    self._json(200, res)
+                elif path == "/api/mailboxes/fetch":
+                    res = _fetch_mailbox(engine, str(body.get("email") or ""),
+                                         body.get("limit", 10))
                     self._json(200, res)
                 else:
                     self._json(404, {"ok": False, "error": "not found"})

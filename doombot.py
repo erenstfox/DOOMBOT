@@ -7,6 +7,7 @@ One file: engine + interface.
   python doombot.py --check   re-verify tokens in output/valid.txt
   python doombot.py --recover re-check tokens in output/locked.txt
   python doombot.py --relogin re-login dead accounts in output/invalid.txt
+  python doombot.py --mail <email> print recent mail + Discord login links for a registered mailbox
   python doombot.py --join <invite> make valid.txt tokens join a server invite
   python doombot.py --phone   phone-verify gated tokens in output/locked.txt
 """
@@ -37,6 +38,8 @@ import time
 import traceback
 import uuid
 from dataclasses import dataclass, field
+from email import policy as email_policy
+from email.parser import BytesParser
 from typing import Any, Optional
 from urllib.parse import unquote, urlsplit
 
@@ -50,7 +53,7 @@ except ImportError:
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-VERSION = "2.1"
+VERSION = "2.2"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -2923,13 +2926,478 @@ class Hotmail007Provider(BaseProvider):
         return [(box.email, blob)] if ("@" in blob or "http" in blob) else []
 
 
+# --------------------------------------------------------------------------- #
+# custom mailboxes (input/mailboxes.json)
+#
+# He can register the email an account belongs to and where its inbox lives
+# (IMAP host + app password, or any built-in provider looked up by address).
+# The engine reads verification mail and the "new login location" authorize
+# mail from the registered mailbox, and emails flagged use_for_forge are
+# claimed first when forging.
+# --------------------------------------------------------------------------- #
+
+MAILBOX_PROVIDERS = ("imap", "tempmail", "tempmailio", "mailcow", "hotmail007")
+_MAILBOX_CACHE: dict[str, Any] = {"key": None, "entries": []}
+_MAILBOX_CACHE_LOCK = threading.RLock()
+_MAILBOX_POOL_LOCK = threading.RLock()
+_MAIL_URL_RE = re.compile(r"https?://[^\s\"'<>\\\)\]]+")
+
+
+def mailboxes_path() -> str:
+    return os.path.join(INPUT_DIR, "mailboxes.json")
+
+
+def _norm_mailbox_entry(raw: Any, now: float = 0.0) -> Optional[dict[str, Any]]:
+    if not isinstance(raw, dict):
+        return None
+    email = str(raw.get("email") or "").strip().lower()
+    if "@" not in email or " " in email or email.startswith("@") or email.endswith("@"):
+        return None
+    provider = str(raw.get("provider") or "").strip().lower()
+    host = str(raw.get("host") or "").strip()
+    if provider in ("", "auto", "custom"):
+        provider = "imap" if host else "auto"
+    elif provider in ("gmail", "outlook", "imaps", "imap_ssl"):
+        provider = "imap"
+    if provider not in MAILBOX_PROVIDERS and provider != "auto":
+        provider = "imap" if host else "auto"
+    if provider == "auto" and host:
+        provider = "imap"
+    try:
+        port = int(raw.get("port") or 993)
+    except (TypeError, ValueError):
+        port = 993
+    port = max(1, min(65535, port))
+    try:
+        added = float(raw.get("added_at") or 0) or (now or time.time())
+        used_at = float(raw.get("used_at") or 0) or None
+    except (TypeError, ValueError):
+        added, used_at = (now or time.time()), None
+    return {
+        "email": email,
+        "provider": provider,
+        "host": host,
+        "port": port,
+        "user": str(raw.get("user") or "").strip(),
+        "password": str(raw.get("password") or ""),
+        "folder": str(raw.get("folder") or "").strip() or "INBOX",
+        "note": str(raw.get("note") or "").strip()[:200],
+        "use_for_forge": _as_bool(raw.get("use_for_forge", False)),
+        "used": _as_bool(raw.get("used", False)),
+        "added_at": added,
+        "used_at": used_at,
+    }
+
+
+def _read_mailbox_entries() -> list[dict[str, Any]]:
+    path = mailboxes_path()
+    try:
+        st = os.stat(path)
+        key: Any = (path, st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    with _MAILBOX_CACHE_LOCK:
+        if key is not None and _MAILBOX_CACHE.get("key") == key:
+            return [dict(e) for e in _MAILBOX_CACHE.get("entries") or []]
+        if key is None:
+            _MAILBOX_CACHE.update({"key": None, "entries": []})
+            return []
+        entries: list[dict[str, Any]] = []
+        try:
+            with open(path, "r", encoding="utf-8-sig") as fh:
+                data = json.load(fh)
+            raw = data.get("mailboxes") if isinstance(data, dict) else data
+            seen: set[str] = set()
+            for item in raw or []:
+                entry = _norm_mailbox_entry(item)
+                if entry and entry["email"] not in seen:
+                    seen.add(entry["email"])
+                    entries.append(entry)
+        except Exception:
+            entries = []
+        _MAILBOX_CACHE.update({"key": key, "entries": entries})
+        return [dict(e) for e in entries]
+
+
+def load_custom_mailboxes() -> list[dict[str, Any]]:
+    """Return the normalized mailbox registry (input/mailboxes.json), cached by mtime."""
+    return _read_mailbox_entries()
+
+
+def save_custom_mailboxes(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    clean: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in entries or []:
+        entry = _norm_mailbox_entry(item)
+        if entry and entry["email"] not in seen:
+            seen.add(entry["email"])
+            clean.append(entry)
+    with _MAILBOX_CACHE_LOCK:
+        os.makedirs(INPUT_DIR, exist_ok=True)
+        atomic_write_text(mailboxes_path(), json.dumps({"mailboxes": clean}, indent=2) + "\n")
+        _MAILBOX_CACHE.update({"key": None, "entries": []})
+    return clean
+
+
+def custom_mailbox_for(email: Any) -> Optional[dict[str, Any]]:
+    key = str(email or "").strip().lower()
+    if "@" not in key:
+        return None
+    for entry in _read_mailbox_entries():
+        if entry["email"] == key:
+            return entry
+    return None
+
+
+def mailbox_meta(entry: dict[str, Any]) -> dict[str, Any]:
+    meta: dict[str, Any] = {}
+    if entry.get("host"):
+        meta["host"] = str(entry["host"])
+        meta["port"] = int(entry.get("port") or 993)
+    if entry.get("user"):
+        meta["user"] = str(entry["user"])
+    if entry.get("folder"):
+        meta["folder"] = str(entry["folder"])
+    return meta
+
+
+def mailbox_from_entry(entry: dict[str, Any], fallback_provider: str = "") -> Mailbox:
+    pname = str(entry.get("provider") or "auto")
+    if pname in ("", "auto"):
+        pname = "imap" if entry.get("host") else str(fallback_provider or CFG.get("MAIL_PROVIDER") or "tempmail")
+    return Mailbox(email=str(entry.get("email") or ""), password=str(entry.get("password") or ""),
+                   provider=pname, meta=mailbox_meta(entry))
+
+
+def mailbox_for_account(email: str, fallback_provider: str = "") -> Mailbox:
+    """Mailbox for an existing account: registry entry wins, else the recorded provider."""
+    entry = custom_mailbox_for(email)
+    if entry is not None:
+        return mailbox_from_entry(entry, fallback_provider=fallback_provider)
+    return Mailbox(email=str(email or "").strip(),
+                   provider=str(fallback_provider or CFG.get("MAIL_PROVIDER") or "tempmail"))
+
+
+def claim_custom_mailbox() -> Optional[dict[str, Any]]:
+    """Atomically mark the next unused use_for_forge email as claimed and return it."""
+    with _MAILBOX_POOL_LOCK:
+        entries = _read_mailbox_entries()
+        for entry in entries:
+            if entry.get("use_for_forge") and not entry.get("used"):
+                entry["used"] = True
+                entry["used_at"] = time.time()
+                save_custom_mailboxes(entries)
+                return entry
+    return None
+
+
+def _strip_html(text: str) -> str:
+    plain = re.sub(r"<[^>]+>", " ", str(text or ""))
+    return re.sub(r"\s+", " ", html.unescape(plain)).strip()
+
+
+def extract_mail_links(text: str) -> list[str]:
+    out: list[str] = []
+    for match in _MAIL_URL_RE.finditer(str(text or "")):
+        url = match.group(0).replace("&amp;", "&").rstrip(".,;:")
+        if url not in out:
+            out.append(url)
+    return out
+
+
+def parse_raw_mail(raw: Any, limit: int = 8000) -> dict[str, Any]:
+    """Decode RFC822 bytes (IMAP) into a flat dict the mail + location flows can read."""
+    data = raw if isinstance(raw, (bytes, bytearray)) else str(raw or "").encode("utf-8", "ignore")
+    try:
+        msg = BytesParser(policy=email_policy.default).parsebytes(bytes(data))
+    except Exception:
+        text = str(raw or "")
+        return {"message_id": "", "subject": "", "from": "", "to": "", "date": "",
+                "text": text[:limit], "html": "", "snippet": re.sub(r"\s+", " ", text)[:280],
+                "links": extract_mail_links(text)}
+
+    def hdr(name: str) -> str:
+        try:
+            return str(msg.get(name) or "").strip()
+        except Exception:
+            return ""
+
+    texts: list[str] = []
+    htmls: list[str] = []
+    try:
+        parts = list(msg.walk()) if msg.is_multipart() else [msg]
+    except Exception:
+        parts = [msg]
+    for part in parts:
+        try:
+            ctype = part.get_content_type()
+            if ctype not in ("text/plain", "text/html"):
+                continue
+            if part.get_content_disposition() == "attachment":
+                continue
+            body = part.get_content()
+        except Exception:
+            continue
+        if ctype == "text/plain":
+            texts.append(str(body))
+        else:
+            htmls.append(str(body))
+    text = "\n".join(texts).strip()
+    html_text = "\n".join(htmls).strip()
+    plain = text or _strip_html(html_text)
+    return {
+        "message_id": hdr("Message-ID"), "subject": hdr("Subject"), "from": hdr("From"),
+        "to": hdr("To"), "date": hdr("Date"),
+        "text": text[:limit], "html": html_text[:limit],
+        "snippet": re.sub(r"\s+", " ", plain)[:280],
+        "links": extract_mail_links(text + "\n" + html_text),
+    }
+
+
+def _mail_item_from_blob(blob: Any) -> dict[str, Any]:
+    item: Any = blob
+    if isinstance(blob, (str, bytes, bytearray)):
+        try:
+            item = json.loads(blob)
+        except Exception:
+            item = None
+    if not isinstance(item, dict):
+        item = {"text": str(blob or ""), "html": ""}
+    text = str(item.get("text") or item.get("body") or "")
+    html_text = str(item.get("html") or item.get("content") or "")
+    plain = text or _strip_html(html_text)
+    links = item.get("links")
+    if not isinstance(links, list):
+        links = extract_mail_links(text + "\n" + html_text + "\n" + str(blob or "")[:4000])
+    links = [str(u) for u in links if isinstance(u, str) and u]
+    discord = [u for u in links if "discord" in u.lower()]
+    ordered = list(dict.fromkeys(discord + links))
+    return {
+        "subject": str(item.get("subject") or ""),
+        "from": str(item.get("from") or item.get("sender") or ""),
+        "date": str(item.get("date") or item.get("created_at") or ""),
+        "snippet": str(item.get("snippet") or re.sub(r"\s+", " ", plain))[:280],
+        "links": ordered[:8],
+        "text": text[:1500], "html": html_text[:1500],
+    }
+
+
+def mail_is_location(item: dict[str, Any]) -> bool:
+    """Heuristic: does this message look like a Discord login-location / click link mail?"""
+    blob = " ".join(str(item.get(k) or "") for k in ("subject", "text", "snippet")).lower()
+    if any(tok in blob for tok in ("login location", "new login", "new-location", "authorize this",
+                                   "unrecognized login", "verify your login")):
+        return True
+    return any("click.discord.com" in str(u).lower() for u in (item.get("links") or []))
+
+
+def _imap_pull(host: str, port: int, user: str, password: str, folder: str = "INBOX",
+               limit: int = 12) -> tuple[list[tuple[str, bytes]], str]:
+    """Read the latest `limit` messages over IMAP SSL (read-only). Returns ([(uid, raw)], error)."""
+    conn = None
+    found: list[tuple[str, bytes]] = []
+    try:
+        conn = imaplib.IMAP4_SSL(host, int(port or 993), timeout=30)
+        conn.login(user, password)
+        status, _data = conn.select(folder or "INBOX", readonly=True)
+        if status != "OK":
+            return [], f"cannot open folder {folder!r}: {status}"
+        status, data = conn.uid("search", None, "ALL")
+        uids = data[0].split() if status == "OK" and data and data[0] else []
+        for uid in reversed(uids[-max(1, int(limit)):]):
+            try:
+                status, parts = conn.uid("fetch", uid, "(RFC822)")
+            except Exception:
+                status, parts = "NO", []
+            if status != "OK":
+                continue
+            for part in parts or []:
+                if isinstance(part, tuple) and len(part) > 1 and isinstance(part[1], (bytes, bytearray)):
+                    found.append((uid.decode("ascii", "ignore"), bytes(part[1])))
+        return found, ""
+    except imaplib.IMAP4.error as exc:
+        return [], f"imap login/command failed: {exc}"
+    except Exception as exc:
+        return [], f"imap error: {type(exc).__name__}: {exc}"
+    finally:
+        if conn is not None:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+
+
+class ImapProvider(BaseProvider):
+    """Read-only IMAP mailbox (host + app password) for a registered email."""
+    name = "imap"
+
+    def __init__(self, cfg: Optional[dict[str, Any]] = None) -> None:
+        self.cfg = cfg or CFG
+
+    def available(self) -> bool:
+        return True
+
+    def create(self) -> Mailbox:
+        raise ProviderError("imap mailboxes are read-only - add emails in the dashboard Emails tab")
+
+    def fetch(self, box: Mailbox) -> list[tuple[str, str]]:
+        host = str(box.meta.get("host") or "").strip()
+        if not host:
+            return []
+        port = int(box.meta.get("port") or 993)
+        user = str(box.meta.get("user") or box.email).strip()
+        password = str(box.password or box.meta.get("password") or "")
+        folder = str(box.meta.get("folder") or "INBOX").strip() or "INBOX"
+        raw_items, error = _imap_pull(host, port, user, password, folder, limit=12)
+        if error:
+            dbg(f"imap {host}: {error}")
+            return []
+        out: list[tuple[str, str]] = []
+        for uid, raw in raw_items:
+            parsed = parse_raw_mail(raw)
+            mid = parsed.get("message_id") or f"uid:{uid}"
+            out.append((str(mid), json.dumps(parsed)))
+        return out
+
+
+def fetch_entry_mail(entry: dict[str, Any], providers: Optional[list[Any]] = None) -> list[tuple[str, str]]:
+    """Fetch mail for a registry entry: IMAP for custom mailboxes, provider API otherwise."""
+    pname = str(entry.get("provider") or "auto").lower()
+    if pname in ("", "auto"):
+        pname = "imap" if entry.get("host") else str(CFG.get("MAIL_PROVIDER") or "tempmail")
+    box = Mailbox(email=str(entry.get("email") or ""), password=str(entry.get("password") or ""),
+                  provider=pname, meta=mailbox_meta(entry))
+    if pname == "imap":
+        return ImapProvider(CFG).fetch(box)
+    for prov in providers or []:
+        if getattr(prov, "name", "") == pname and pname in PROVIDER_CLASSES and pname != "custom":
+            try:
+                return prov.fetch(box)
+            except Exception as exc:
+                dbg(f"mailbox fetch {pname}: {exc}")
+                return []
+    cls = PROVIDER_CLASSES.get(pname) if pname != "custom" else None
+    if cls is not None:
+        try:
+            inst = cls(CFG)
+            if inst.available():
+                return inst.fetch(box)
+        except Exception as exc:
+            dbg(f"mailbox fetch {pname}: {exc}")
+    return []
+
+
+class CustomMailboxProvider(BaseProvider):
+    """Emails registered in input/mailboxes.json with use_for_forge=true, claimed before generated inboxes."""
+    name = "custom"
+
+    def __init__(self, cfg: Optional[dict[str, Any]] = None) -> None:
+        self.cfg = cfg or CFG
+
+    def pool_available(self) -> int:
+        try:
+            return sum(1 for e in _read_mailbox_entries() if e.get("use_for_forge") and not e.get("used"))
+        except Exception:
+            return 0
+
+    def available(self) -> bool:
+        return self.pool_available() > 0
+
+    def create(self) -> Mailbox:
+        entry = claim_custom_mailbox()
+        if not entry:
+            raise ProviderError("no unused custom emails left in input/mailboxes.json")
+        return mailbox_from_entry(entry)
+
+    def fetch(self, box: Mailbox) -> list[tuple[str, str]]:
+        entry = custom_mailbox_for(box.email)
+        if entry is None:
+            return []
+        return fetch_entry_mail(entry, self.cfg)
+
+
+def mailbox_messages(email: str, limit: int = 10) -> dict[str, Any]:
+    """Read recent mail for a registered mailbox (used by dashboard preview, --mail, tool)."""
+    key = str(email or "").strip().lower()
+    entry = custom_mailbox_for(key)
+    if entry is None:
+        return {"ok": False,
+                "error": f"{key or 'email'} is not registered - add it in the Emails tab (input/mailboxes.json) first"}
+    try:
+        limit = max(1, min(50, int(limit or 10)))
+    except (TypeError, ValueError):
+        limit = 10
+    pname = str(entry.get("provider") or "auto")
+    if pname in ("", "auto"):
+        pname = "imap" if entry.get("host") else str(CFG.get("MAIL_PROVIDER") or "tempmail")
+    pairs: list[tuple[str, str]] = []
+    error = ""
+    host_txt = ""
+    if pname == "imap":
+        host = str(entry.get("host") or "").strip()
+        if not host:
+            return {"ok": False, "error": f"imap host missing for {key}", "email": key, "provider": pname}
+        host_txt = f"{host}:{int(entry.get('port') or 993)}"
+        raw_items, error = _imap_pull(host, int(entry.get("port") or 993),
+                                      str(entry.get("user") or key), str(entry.get("password") or ""),
+                                      str(entry.get("folder") or "INBOX"), limit)
+        for uid, raw in raw_items:
+            parsed = parse_raw_mail(raw)
+            mid = parsed.get("message_id") or f"uid:{uid}"
+            pairs.append((str(mid), json.dumps(parsed)))
+    else:
+        pairs = fetch_entry_mail(entry)
+    messages: list[dict[str, Any]] = []
+    for mid, blob in pairs[:limit]:
+        item = _mail_item_from_blob(blob)
+        item["id"] = mid
+        item["location"] = mail_is_location(item)
+        messages.append(item)
+    if error and not messages:
+        return {"ok": False, "error": error, "email": key, "provider": pname}
+    return {"ok": True, "email": key, "provider": pname, "host": host_txt, "count": len(messages),
+            "messages": messages, "error": error}
+
+
+def show_mailbox(email: str) -> int:
+    """--mail EMAIL / dashboard 'mail' tool: print recent mail + any Discord login link."""
+    res = mailbox_messages(email, 10)
+    if not res.get("ok"):
+        sys.stdout.write(f"  {RED}✕ {res.get('error')}{RESET}\n")
+        sys.stdout.flush()
+        return 1
+    via = str(res.get("provider") or "") + (f" · {res['host']}" if res.get("host") else "")
+    sys.stdout.write(f"  {BOLD}{DOOM}mailbox{RESET}  {res['email']}  {GREY}via {via}{RESET}\n")
+    if not res.get("messages"):
+        sys.stdout.write(f"  {DOOM_SOFT}no messages in the mailbox{RESET}\n\n")
+        sys.stdout.flush()
+        return 0
+    for item in res["messages"]:
+        flag = f"{CYAN}[login link]{RESET} " if item.get("location") else ""
+        sys.stdout.write(f"  {flag}{BOLD}{item.get('subject') or '(no subject)'}{RESET}\n")
+        sys.stdout.write(f"    {GREY}from {item.get('from') or '-'} · {item.get('date') or '-'}{RESET}\n")
+        if item.get("snippet"):
+            sys.stdout.write(f"    {str(item['snippet'])[:160]}\n")
+        for url in (item.get("links") or [])[:4]:
+            sys.stdout.write(f"    {CYAN}{url}{RESET}\n")
+    sys.stdout.write("\n")
+    sys.stdout.flush()
+    return 0
+
+
 PROVIDER_CLASSES = {"tempmail": TempMailProvider, "tempmailio": TempMailIOProvider,
-                    "mailcow": MailcowProvider, "hotmail007": Hotmail007Provider}
+                    "mailcow": MailcowProvider, "hotmail007": Hotmail007Provider,
+                    "custom": CustomMailboxProvider}
 
 
 def build_providers(cfg: dict[str, Any]) -> list[BaseProvider]:
-    order = [cfg["MAIL_PROVIDER"]] + [p for p in VALID_PROVIDERS if p != cfg["MAIL_PROVIDER"]]
+    # registered emails flagged "use for forge" are claimed before generated inboxes;
+    # once the pool is empty create_mailbox falls through to the configured providers
     chain: list[BaseProvider] = []
+    pool = CustomMailboxProvider(cfg)
+    if pool.available():
+        chain.append(pool)
+    order = [cfg["MAIL_PROVIDER"]] + [p for p in VALID_PROVIDERS if p != cfg["MAIL_PROVIDER"]]
     for name in order:
         candidate = PROVIDER_CLASSES[name](cfg)
         if candidate.available():
@@ -5010,6 +5478,37 @@ class Account:
     def provider_fetch(self) -> list[tuple[str, str]]:
         if not self.box:
             return []
+        entry = custom_mailbox_for(self.box.email)
+        if entry is not None:
+            # registered mailbox wins: IMAP (host + app password) or the named provider
+            pname = str(entry.get("provider") or "auto")
+            if pname in ("", "auto"):
+                pname = "imap" if entry.get("host") else str(CFG.get("MAIL_PROVIDER") or "tempmail")
+            box = mailbox_from_entry(entry)
+            if not box.password:
+                box.password = self.box.password
+            if pname == "imap":
+                try:
+                    return ImapProvider(CFG).fetch(box)
+                except Exception as exc:
+                    dbg(f"imap fetch {box.email}: {exc}", self.tag)
+                    return []
+            for provider in self.providers:
+                if provider.name == pname:
+                    try:
+                        return provider.fetch(box)
+                    except Exception as exc:
+                        dbg(f"mailbox fetch {pname}: {exc}", self.tag)
+                        return []
+            cls = PROVIDER_CLASSES.get(pname)
+            if cls is not None and pname != "custom":
+                try:
+                    inst = cls(CFG)
+                    if inst.available():
+                        return inst.fetch(box)
+                except Exception as exc:
+                    dbg(f"mailbox fetch {pname}: {exc}", self.tag)
+            return []
         for provider in self.providers:
             if provider.name == self.box.provider:
                 return provider.fetch(self.box)
@@ -5381,6 +5880,18 @@ class Account:
             return False
         if timeout is None:
             timeout = float(CFG.get("LOGIN_LOCATION_TIMEOUT", 90) or 90)
+        entry = custom_mailbox_for(self.box.email)
+        via = "registered mailbox"
+        if entry is not None:
+            pname = str(entry.get("provider") or "auto")
+            if pname in ("", "auto"):
+                pname = "imap" if entry.get("host") else str(CFG.get("MAIL_PROVIDER") or "tempmail")
+            via = f"registered {pname}"
+            if pname == "imap" and entry.get("host"):
+                via += f" {entry['host']}:{int(entry.get('port') or 993)}"
+        else:
+            via = f"provider {self.box.provider or '-'}"
+        dbg(f"login location: polling {self.box.email} ({via})", self.tag)
         prior = prior_mids or set()
         deadline = time.time() + max(25.0, timeout)
         tried: set[str] = set()
@@ -5397,6 +5908,14 @@ class Account:
                     text = str(item.get("html") or blob).replace("&amp;", "&")
                 for match in re.finditer(r"https://click\.discord\.com/[^\s\"'<>\\]+", text):
                     url = match.group(0).rstrip(")")
+                    if url not in every:
+                        every.append(url)
+                    if mid not in prior and url not in fresh:
+                        fresh.append(url)
+                for link in item.get("links") or []:
+                    if not isinstance(link, str) or "click.discord.com/" not in link:
+                        continue
+                    url = link.replace("&amp;", "&").rstrip(")")
                     if url not in every:
                         every.append(url)
                     if mid not in prior and url not in fresh:
@@ -6941,13 +7460,15 @@ def recheck_accounts(source_key: str = "valid", workers: int = 4) -> int:
     return 0
 
 
-def relogin_accounts(workers: int = 3) -> int:
+def relogin_accounts(workers: int = 3, email: str = "", password: str = "") -> int:
     """Re-login accounts whose tokens in output/invalid.txt died.
 
     Looks up password + original exit country in output/accounts.jsonl, logs in
     from a matching exit when one is in rotation (authorizing the new-location
-    mail when Discord demands it), verifies the fresh token, and moves the
-    account to valid.txt. Recovered emails are dropped from invalid.txt.
+    mail when Discord demands it via the registered mailbox for that email),
+    verifies the fresh token, and moves the account to valid.txt. Recovered
+    emails are dropped from invalid.txt. Pass email (and optional password) to
+    re-login one specific account even if it is not queued in invalid.txt.
     """
     global CFG, TELEMETRY
     cfg = load_config(CONFIG_PATH)
@@ -6963,22 +7484,44 @@ def relogin_accounts(workers: int = 3) -> int:
                      f"{GREY}{os.path.relpath(src_path, HERE)}{RESET}\n\n")
     lines = read_lines(src_path)
     records_by_token, records_by_email = load_account_records(out.log_path)
+    target = str(email or "").strip().lower()
+    override_password = str(password or "")
     items: list[tuple[str, str, str, dict]] = []
     seen_emails: set[str] = set()
     for line in lines:
-        email, password, token = parse_account_line(line)
-        key = email.lower()
-        if not email or not password or key in seen_emails:
+        line_email, line_password, token = parse_account_line(line)
+        key = line_email.lower()
+        if not line_email or not line_password or key in seen_emails:
+            continue
+        if target and key != target:
             continue
         rec = records_by_email.get(key)
         if not rec:
             continue
         seen_emails.add(key)
-        items.append((email, password, token, rec))
+        items.append((line_email, override_password or line_password, token, rec))
+    if target and target not in seen_emails:
+        # relogin a single registered account even when it is not queued in invalid.txt
+        rec = records_by_email.get(target) or {}
+        pw = override_password or str(rec.get("password") or "")
+        token = ""
+        for line in lines:
+            line_email, line_password, line_token = parse_account_line(line)
+            if line_email.lower() == target and line_password:
+                pw = pw or line_password
+                token = line_token
+        if not pw:
+            sys.stdout.write(f"  {RED}✕ no password for {target}: pass one or forge the account first{RESET}\n\n")
+            return 1
+        items.append((str(rec.get("email") or target), pw, token, rec))
+        sys.stdout.write(f"  {GREY}single account: {target}{RESET}\n")
     if not items:
         sys.stdout.write(f"  {DOOM_SOFT}no dead accounts to re-login{RESET}\n")
         return 0
-    providers = build_providers(cfg)
+    try:
+        providers = build_providers(cfg)
+    except ProviderError:
+        providers = []
     solver = build_solver(cfg)
     proxies = ProxyPool()
     if proxies and CFG.get("PROXY_CHECK", True):
@@ -7007,8 +7550,8 @@ def relogin_accounts(workers: int = 3) -> int:
         acc.user_agent = prof.user_agent
         acc.fingerprint = str(rec.get("fingerprint") or prof.preset_fingerprint or "")
         acc.installation = str(rec.get("installation") or prof.preset_installation or "")
-        acc.box = Mailbox(email=email,
-                          provider=str(rec.get("provider") or cfg.get("MAIL_PROVIDER") or "tempmail"))
+        acc.box = mailbox_for_account(
+            email, fallback_provider=str(rec.get("provider") or cfg.get("MAIL_PROVIDER") or "tempmail"))
         acc.password = password
         if rec.get("username"):
             acc.username = str(rec["username"])
@@ -7442,7 +7985,7 @@ def phone_verify_accounts(workers: int = 3) -> int:
         acc.installation = str(rec.get("installation") or prof.preset_installation or "")
         acc.token = token
         acc.password = password or str(rec.get("password") or "")
-        acc.box = Mailbox(email=email or str(rec.get("email") or ""), provider="")
+        acc.box = mailbox_for_account(email or str(rec.get("email") or ""), fallback_provider="")
         if rec.get("username"):
             acc.username = str(rec["username"])
         if rec.get("discord_id"):
@@ -7614,10 +8157,16 @@ def status_snapshot(cfg: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         "phone_provider": str(cfg.get("PHONE_PROVIDER") or ""),
         "auto_join": parse_invite_code(cfg.get("AUTO_JOIN_INVITE") or ""),
     }
+    try:
+        mboxes = load_custom_mailboxes()
+        mailboxes = {"registered": len(mboxes),
+                     "forge_pool": sum(1 for e in mboxes if e.get("use_for_forge") and not e.get("used"))}
+    except Exception:
+        mailboxes = {"registered": 0, "forge_pool": 0}
     return {"buckets": buckets, "records": records, "record_buckets": record_buckets,
             "latest_buckets": latest_buckets, "stages": stages, "recent": recent[-8:],
             "join_queue": join_queue, "ledger": ledger, "proxies": proxies,
-            "config": settings, "problems": config_report(cfg)}
+            "mailboxes": mailboxes, "config": settings, "problems": config_report(cfg)}
 
 
 def show_status() -> int:
@@ -7680,7 +8229,7 @@ def show_status() -> int:
 
 
 def main() -> None:
-    global tls_client
+    global tls_client, CFG
     parser = argparse.ArgumentParser(
         prog="doombot", description="DOOMBOT - Discord account forge",
         epilog="no flags = interactive forge")
@@ -7691,6 +8240,8 @@ def main() -> None:
                        help="re-check output/locked.txt; move recovered tokens to valid.txt")
     group.add_argument("--relogin", action="store_true",
                        help="re-login dead accounts in output/invalid.txt; live ones move to valid.txt")
+    group.add_argument("--mail", metavar="EMAIL",
+                       help="print recent mail + Discord login links for a mailbox registered in input/mailboxes.json")
     group.add_argument("--join", metavar="INVITE",
                        help="make tokens in output/valid.txt join a server invite (link or code)")
     group.add_argument("--join-pending", action="store_true",
@@ -7728,6 +8279,11 @@ def main() -> None:
                                          open_browser=not args.no_browser))
         except KeyboardInterrupt:
             sys.exit(0)
+
+    if args.mail:
+        enable_ansi()
+        CFG = dict(load_config(CONFIG_PATH))
+        sys.exit(show_mailbox(args.mail))
 
     if tls_client is None:
         os.system(f'"{sys.executable}" -m pip install --quiet tls_client')

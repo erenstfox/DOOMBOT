@@ -123,7 +123,7 @@ a:hover { text-decoration:underline; }
 .top-clock { font-size:11.5px; color:var(--muted); letter-spacing:1px; min-width:64px; text-align:right; }
 .theme-wrap { display:flex; align-items:center; gap:6px; }
 .theme-wrap label { font-size:10px; color:var(--dim); letter-spacing:1px; text-transform:uppercase; }
-select, input[type=text], input[type=number], input[type=search] {
+select, input[type=text], input[type=password], input[type=number], input[type=search] {
   font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--border);
   border-radius:4px; padding:7px 9px; outline:none; transition:border-color .15s, box-shadow .15s;
 }
@@ -443,6 +443,22 @@ table.data td.nowrap { white-space:nowrap; }
 .fill-bar { height:5px; border-radius:3px; background:var(--bg2); overflow:hidden; border:1px solid var(--border); margin-top:5px; }
 .fill-bar i { display:block; height:100%; background:var(--accent); }
 
+/* ---------- emails ---------- */
+.mb-form { display:grid; grid-template-columns:repeat(auto-fit, minmax(205px, 1fr)); gap:10px 12px; align-items:end; }
+.mb-form .field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.mb-form .field label { font-size:9.8px; letter-spacing:1.1px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+.mb-form .mb-check { padding:7px 0; }
+.mb-actions { display:flex; gap:5px; flex-wrap:wrap; }
+.mb-table { min-width:980px; }
+.mb-mail { border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:var(--panel2); margin-bottom:8px; }
+.mb-mail:last-child { margin-bottom:0; }
+.mb-mail.loc { border-color:var(--border2); box-shadow:inset 3px 0 0 var(--accent); }
+.mb-mail h5 { margin:0 0 4px; font-size:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.mb-mail .mb-meta { font-size:10px; color:var(--dim); margin-bottom:4px; }
+.mb-mail .mb-snip { font-size:11.3px; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
+.mb-links { display:flex; flex-direction:column; gap:3px; margin-top:6px; font-size:10.5px; }
+.mb-links a { overflow-wrap:anywhere; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .forge-grid { grid-template-columns:1fr; }
@@ -510,6 +526,10 @@ table.data td.nowrap { white-space:nowrap; }
     <button class="nav-btn" data-view="accounts" type="button" title="Accounts">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20v-1.6A4.4 4.4 0 0 1 6.9 14h4.2a4.4 4.4 0 0 1 4.4 4.4V20"/><path d="M16 4.9a3.4 3.4 0 0 1 0 6.2M18 14.2a4.4 4.4 0 0 1 3.5 4.3V20"/></svg>
       <span class="nav-label">Accounts</span><span class="nav-badge" id="nav-accounts-badge">0</span>
+    </button>
+    <button class="nav-btn" data-view="emails" type="button" title="Emails">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7.5 9 6 9-6"/></svg>
+      <span class="nav-label">Emails</span><span class="nav-badge" id="nav-emails-badge">0</span>
     </button>
     <button class="nav-btn" data-view="proxies" type="button" title="Proxies">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4.2 5.6 4.2 9s-1.4 6.4-4.2 9c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3z"/></svg>
@@ -712,6 +732,81 @@ table.data td.nowrap { white-space:nowrap; }
       </div>
     </section>
 
+    <!-- ============ EMAILS ============ -->
+    <section id="view-emails" class="view">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Account <span>emails</span></h1>
+          <div class="view-sub">Register the email an account belongs to and where its inbox lives. The engine reads verification and "new login location" mail from here (input/mailboxes.json).</div>
+        </div>
+        <div class="panel-tools">
+          <button class="btn btn-sm" id="mb-refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="tiles" style="margin-bottom:13px">
+        <div class="tile t-info"><div class="t-label">Registered</div><div class="t-val" id="mb-total">0</div><div class="t-sub">mailboxes on file</div></div>
+        <div class="tile t-valid"><div class="t-label">Forge pool</div><div class="t-val" id="mb-pool">0</div><div class="t-sub">unused custom emails</div></div>
+        <div class="tile t-warn"><div class="t-label">Queued</div><div class="t-val" id="mb-queued">0</div><div class="t-sub">flagged for forge</div></div>
+        <div class="tile t-active"><div class="t-label">Used</div><div class="t-val" id="mb-used">0</div><div class="t-sub">claimed by forge</div></div>
+      </div>
+      <div class="hint-box" style="margin-bottom:13px">
+        IMAP mailboxes need the provider's <b>app password</b> (Gmail: myaccount.google.com/apppasswords, IMAP enabled). Credentials are saved to <code>input/mailboxes.json</code> and never sent back to this page. To approve the new-location mail for an existing account: register its email + IMAP inbox, then press <b>Relogin</b> on its row (or run Relogin invalid.txt from Tools). Emails flagged <b>use for forge</b> are claimed first when forging, and their verification + location mail is read from the registered inbox.
+      </div>
+      <div class="panel" style="margin-bottom:13px">
+        <div class="panel-head">
+          <div class="panel-title" id="mb-form-title">Add / update mailbox</div>
+          <div class="row muted" style="font-size:10.5px">same email = update in place · blank password keeps the saved one</div>
+        </div>
+        <div class="panel-body">
+          <div class="mb-form" id="mb-form">
+            <div class="field"><label for="mb-email">account email</label><input type="text" id="mb-email" placeholder="name@example.com" autocomplete="off"></div>
+            <div class="field"><label for="mb-provider">mailbox provider</label>
+              <select id="mb-provider">
+                <option value="imap">imap (custom inbox + app password)</option>
+                <option value="auto">auto (use configured MAIL_PROVIDER)</option>
+                <option value="tempmail">tempmail</option>
+                <option value="tempmailio">tempmailio</option>
+                <option value="mailcow">mailcow</option>
+                <option value="hotmail007">hotmail007</option>
+              </select>
+            </div>
+            <div class="field mb-imap-only"><label for="mb-host">imap host</label><input type="text" id="mb-host" placeholder="imap.gmail.com" autocomplete="off"></div>
+            <div class="field mb-imap-only"><label for="mb-port">imap port</label><input type="number" id="mb-port" min="1" max="65535" value="993"></div>
+            <div class="field mb-imap-only"><label for="mb-user">imap user</label><input type="text" id="mb-user" placeholder="defaults to the email" autocomplete="off"></div>
+            <div class="field mb-imap-only"><label for="mb-password">app password</label><input type="password" id="mb-password" placeholder="never shown again" autocomplete="new-password"></div>
+            <div class="field mb-imap-only"><label for="mb-folder">folder</label><input type="text" id="mb-folder" value="INBOX" autocomplete="off"></div>
+            <div class="field"><label for="mb-note">note</label><input type="text" id="mb-note" placeholder="optional label / account link" autocomplete="off"></div>
+            <div class="field mb-check"><label class="chk"><input type="checkbox" id="mb-forge"> use for forge (claim this email first)</label></div>
+            <div class="field"><label>actions</label>
+              <div class="row">
+                <button class="btn btn-primary" id="mb-save" type="button">Save mailbox</button>
+                <button class="btn btn-ghost" id="mb-reset" type="button">Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:13px">
+        <div class="panel-head">
+          <div class="panel-title">Registered mailboxes <span class="pill" id="mb-count-pill">0</span></div>
+          <div class="row muted" style="font-size:10.5px">Fetch = latest mail + login links · Relogin = log the account in using this inbox</div>
+        </div>
+        <div class="table-wrap tall">
+          <table class="data mb-table" id="mb-table">
+            <thead><tr><th>Email</th><th>Inbox</th><th>Forge pool</th><th>Added</th><th>Note</th><th>Actions</th></tr></thead>
+            <tbody id="mb-body"><tr><td colspan="6"><div class="empty">loading...</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel hidden" id="mb-preview-panel">
+        <div class="panel-head">
+          <div class="panel-title">Inbox preview <span class="pill" id="mb-preview-pill">-</span></div>
+          <div class="panel-tools"><button class="btn btn-sm btn-ghost" id="mb-preview-close" type="button">hide</button></div>
+        </div>
+        <div class="panel-body" id="mb-preview"></div>
+      </div>
+    </section>
+
     <!-- ============ PROXIES ============ -->
     <section id="view-proxies" class="view">
       <div class="view-head">
@@ -859,8 +954,10 @@ const S = {
           filter: 'all', q: '', limit: 300, loading: false, loaded: false },
   histRows: new Map(), histSeq: 0,
   accDirtyAt: 0, logsRenderedAt: 0,
+  mbPreview: null, mbEditing: '',
   TOOL_LABELS: { check: 'Check valid.txt', recover: 'Recover locked.txt', relogin: 'Relogin invalid.txt',
-                 join: 'Join invite', 'join-pending': 'Drain join queue', phone: 'Phone verify', proxies: 'Check proxies' },
+                 mail: 'Fetch mailbox mail', join: 'Join invite', 'join-pending': 'Drain join queue',
+                 phone: 'Phone verify', proxies: 'Check proxies' },
 };
 
 /* ---------------- formatting helpers ---------------- */
@@ -966,7 +1063,8 @@ function setHTML(el, html) { if (el) el.innerHTML = html; }
 
 /* ---------------- tiny render scheduler ---------------- */
 const dirty = { logs: false, accounts: false, run: false, status: false, tools: false, alerts: false,
-                plan: false, config: false, proxies: false, histTiles: false, history: false, modal: false };
+                plan: false, config: false, proxies: false, histTiles: false, history: false,
+                mailboxes: false, modal: false };
 let rafPending = false;
 function schedule(what) {
   if (dirty[what] === undefined) return;
@@ -985,6 +1083,7 @@ function flushDirty() {
   if (d.accounts) { d.accounts = false; renderLiveAccounts(); renderLaunchState(); }
   if (d.logs) { d.logs = false; renderLogViews(); }
   if (d.tools) { d.tools = false; renderTools(); renderToolStatus(); }
+  if (d.mailboxes) { d.mailboxes = false; renderMailboxes(); }
   if (d.proxies) { d.proxies = false; renderProxies(); }
   if (d.histTiles) { d.histTiles = false; renderHistoryTiles(); }
   if (d.history) { d.history = false; renderHistory(); }
@@ -1093,7 +1192,7 @@ function applyState(st, opts) {
   S.syncFails = 0;
   schedule('status'); schedule('run'); schedule('plan'); schedule('alerts');
   schedule('accounts'); schedule('logs'); schedule('histTiles');
-  schedule('proxies'); schedule('config'); schedule('tools');
+  schedule('proxies'); schedule('config'); schedule('tools'); schedule('mailboxes');
   if (S.view === 'accounts' && !S.hist.loading && (opts.force || !S.hist.loaded)) loadHistory();
 }
 async function refreshState(force) {
@@ -1276,6 +1375,15 @@ function renderStatus() {
     if (cb) { cb.textContent = problems.length ? problems.length + '!' : 'ok'; cb.classList.toggle('hot', problems.length > 0); }
     const ab = $('#nav-accounts-badge');
     if (ab) ab.textContent = String((st.history && st.history.total) || 0);
+    const mb = st.mailboxes || {};
+    const eb = $('#nav-emails-badge');
+    if (eb) {
+      const total = Number(mb.total) || 0;
+      const pool = Number(mb.forge_pool) || 0;
+      eb.textContent = pool > 0 ? (total + '+' + pool) : String(total);
+      eb.classList.toggle('hot', total > 0 && pool === 0 && Number(mb.forge_queued) > 0);
+      eb.title = total + ' registered · ' + pool + ' unused in forge pool';
+    }
   }
   renderLaunchState();
 }
@@ -1366,7 +1474,10 @@ function renderPlan() {
   } else {
     rows.push(['Admission', inFlight + ' in flight <small>' + (cfg.fast ? 'non-NoneCap solver: full concurrency' : 'human pacing: full concurrency') + '</small>']);
   }
-  rows.push(['Mailbox', esc(cfg.provider || '-') + ' <small>one inbox per account</small>']);
+  const mbx = st.mailboxes || { total: 0, forge_pool: 0 };
+  const mbPool = Number(mbx.forge_pool) || 0;
+  rows.push(['Mailbox', (mbPool > 0 ? '<span class="good">' + mbPool + ' custom email(s)</span> then ' : '') +
+    esc(cfg.provider || '-') + ' <small>' + (mbPool > 0 ? 'registered pool claimed first, their mail is read from the registered inbox' : 'one inbox per account · add emails in the Emails tab') + '</small>']);
   rows.push(['Captcha', esc(cfg.solver || 'none') + ' <small>' + esc(cfg.captcha_attempts) + ' attempt(s) · slots start ' + sinfo.startLimit + ', max ' + sinfo.maxC + '</small>']);
   if (count > 0 && sinfo.solver !== 'none') {
     rows.push(['Solve budget', '~' + (count * 2) + ' hCaptcha solve(s) <small>estimate: 1 register + 1 verify per account</small>']);
@@ -1392,7 +1503,7 @@ function renderPlan() {
   list.innerHTML = rows.map((r) => '<div class="plan-item"><span class="plan-k">' + r[0] + '</span><span class="plan-v">' + r[1] + '</span></div>').join('');
 
   const steps = [
-    ['Mailbox', true, cfg.provider + ' inbox'],
+    ['Mailbox', true, mbPool > 0 ? (mbPool + ' custom email(s) first, then ' + cfg.provider + ' inbox') : cfg.provider + ' inbox'],
     ['Warmup', !!cfg.warmup_register, 'session warmup before register'],
     ['Register', true, 'POST /auth/register with ' + (cfg.solver || 'none') + ' hCaptcha'],
     ['Verify', true, 'open mail link, click, submit token'],
@@ -1616,6 +1727,8 @@ function renderAlerts() {
       actions = '<div class="a-actions"><button class="btn btn-sm" data-action="goto-config" type="button">Open config</button></div>';
     } else if (level === 'warn' && /no proxies/i.test(title)) {
       actions = '<div class="a-actions"><button class="btn btn-sm" data-action="goto-proxies" type="button">Proxy pool</button></div>';
+    } else if (level === 'info' && /custom email pool/i.test(title)) {
+      actions = '<div class="a-actions"><button class="btn btn-sm" data-action="goto-emails" type="button">Open emails</button></div>';
     }
     parts.push('<div class="alert a-' + level + '" data-alert="' + i + '"><span class="a-ico">' + ico + '</span>' +
       '<div class="a-body"><div class="a-title">' + esc(title) + '</div>' +
@@ -1864,11 +1977,290 @@ function renderProxies() {
   body.innerHTML = html;
 }
 
+/* ================= emails ================= */
+async function loadMailboxes() {
+  try {
+    const res = await api('/api/mailboxes');
+    if (S.state) S.state.mailboxes = res;
+    schedule('mailboxes'); schedule('status'); schedule('plan');
+  } catch (e) {
+    toast('mailboxes failed: ' + e.message, 'err');
+  }
+}
+function mailboxItems() {
+  const mb = (S.state && S.state.mailboxes) || {};
+  return Array.isArray(mb.items) ? mb.items : [];
+}
+function syncMailboxProviderFields() {
+  const sel = $('#mb-provider');
+  const isImap = !sel || sel.value === 'imap';
+  $$('#mb-form .mb-imap-only').forEach((el) => el.classList.toggle('hidden', !isImap));
+}
+function setMailboxForm(item) {
+  const el = (id) => $('#' + id);
+  S.mbEditing = item ? String(item.email || '') : '';
+  if (el('mb-email')) el('mb-email').value = item ? item.email : '';
+  if (el('mb-provider')) el('mb-provider').value = item ? (item.provider || 'auto') : 'imap';
+  if (el('mb-host')) el('mb-host').value = item ? (item.host || '') : '';
+  if (el('mb-port')) el('mb-port').value = item ? (item.port || 993) : 993;
+  if (el('mb-user')) el('mb-user').value = item ? (item.user || '') : '';
+  if (el('mb-password')) {
+    el('mb-password').value = '';
+    el('mb-password').placeholder = (item && item.password_set) ? 'saved - leave blank to keep' : 'never shown again';
+  }
+  if (el('mb-folder')) el('mb-folder').value = item ? (item.folder || 'INBOX') : 'INBOX';
+  if (el('mb-note')) el('mb-note').value = item ? (item.note || '') : '';
+  if (el('mb-forge')) el('mb-forge').checked = !!(item && item.use_for_forge);
+  const title = el('mb-form-title');
+  if (title) title.textContent = item ? ('Edit mailbox · ' + item.email) : 'Add / update mailbox';
+  syncMailboxProviderFields();
+}
+function renderMailboxes() {
+  const items = mailboxItems();
+  const total = items.length;
+  const pool = items.filter((m) => m.use_for_forge && !m.used).length;
+  const queued = items.filter((m) => m.use_for_forge).length;
+  const used = items.filter((m) => m.use_for_forge && m.used).length;
+  const set = (id, v) => { const el = $('#' + id); if (el) el.textContent = String(v); };
+  set('mb-total', total); set('mb-pool', pool); set('mb-queued', queued); set('mb-used', used);
+  const pill = $('#mb-count-pill');
+  if (pill) pill.textContent = String(total);
+  const body = $('#mb-body');
+  if (!body) return;
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="6"><div class="empty"><b>No mailboxes registered</b>Add an account email + IMAP inbox above. ' +
+      'Flag it "use for forge" to feed the custom email pool, or register an existing account email so the engine can read its new-location mail.</div></td></tr>';
+    return;
+  }
+  body.innerHTML = items.map((m) => {
+    const email = String(m.email || '');
+    let inbox;
+    if (m.provider === 'imap') {
+      inbox = 'imap ' + esc(m.host || '') + ':' + esc(m.port || 993) +
+        '<div class="dim" style="font-size:10px">folder ' + esc(m.folder || 'INBOX') +
+        ' · user ' + esc(m.user || email) + ' · password ' +
+        (m.password_set ? '<span class="ok">saved</span>' : '<span class="warn">missing</span>') + '</div>';
+    } else {
+      inbox = esc(m.provider || 'auto') + '<div class="dim" style="font-size:10px">' + esc(m.read_via || 'configured provider') + '</div>';
+    }
+    let forge;
+    if (!m.use_for_forge) forge = '<span class="pill">off</span>';
+    else if (m.used) forge = '<span class="pill p-info">used' + (m.used_at ? ' ' + esc(fmtAgo(m.used_at)) : '') + '</span>';
+    else forge = '<span class="pill p-valid">next up</span>';
+    const note = esc(m.note || '') || '<span class="dim">-</span>';
+    const added = m.added_at ? fmtDateTime(m.added_at) : '-';
+    const actions =
+      '<div class="mb-actions">' +
+      '<button class="btn btn-sm" type="button" data-mb-act="fetch" data-email="' + esc(email) + '">Fetch</button>' +
+      '<button class="btn btn-sm btn-warn" type="button" data-mb-act="relogin" data-email="' + esc(email) + '">Relogin</button>' +
+      (m.use_for_forge && m.used ? '<button class="btn btn-sm" type="button" data-mb-act="requeue" data-email="' + esc(email) + '">Requeue</button>' : '') +
+      '<button class="btn btn-sm" type="button" data-mb-act="edit" data-email="' + esc(email) + '">Edit</button>' +
+      '<button class="btn btn-sm btn-danger" type="button" data-mb-act="delete" data-email="' + esc(email) + '">Delete</button>' +
+      '</div>';
+    return '<tr data-email="' + esc(email) + '"><td class="wrap-any"><b>' + esc(email) + '</b></td>' +
+      '<td class="wrap-any">' + inbox + '</td><td>' + forge + '</td>' +
+      '<td class="nowrap muted">' + esc(added) + '</td><td class="wrap-any muted">' + note + '</td>' +
+      '<td>' + actions + '</td></tr>';
+  }).join('');
+}
+function renderMailPreview(res) {
+  const panel = $('#mb-preview-panel');
+  const box = $('#mb-preview');
+  const pill = $('#mb-preview-pill');
+  if (panel) panel.classList.remove('hidden');
+  S.mbPreview = res;
+  if (pill) {
+    const n = res && Array.isArray(res.messages) ? res.messages.length : 0;
+    pill.textContent = ((res && res.email) || '-') + ' · ' + n + ' msg' + (res && res.provider ? ' · ' + res.provider : '');
+  }
+  if (!box) return;
+  if (!res || res.ok === false) {
+    box.innerHTML = '<div class="alert a-error"><span class="a-ico">!</span><div class="a-body">' +
+      '<div class="a-title">Mailbox fetch failed</div>' +
+      '<div class="a-detail">' + esc((res && res.error) || 'unknown error') + '</div></div></div>';
+    return;
+  }
+  const msgs = Array.isArray(res.messages) ? res.messages : [];
+  if (!msgs.length) {
+    box.innerHTML = '<div class="empty"><b>Inbox is empty</b>No messages were returned' +
+      (res.host ? ' from ' + esc(res.host) : '') + '. Trigger the action (login / resend) and fetch again.</div>';
+    return;
+  }
+  box.innerHTML = msgs.map((m) => {
+    const links = Array.isArray(m.links) ? m.links : [];
+    const linkHtml = links.length ? '<div class="mb-links">' + links.map((u) => {
+      const raw = String(u || '');
+      const safe = /^https?:\/\//i.test(raw) ? raw : '';
+      return safe ? '<a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">' + esc(safe) + '</a>'
+                  : '<span class="dim wrap-any">' + esc(raw) + '</span>';
+    }).join('') + '</div>' : '';
+    return '<div class="mb-mail' + (m.location ? ' loc' : '') + '">' +
+      '<h5>' + (m.location ? '<span class="pill p-valid">login link</span>' : '') +
+      '<span>' + esc(m.subject || '(no subject)') + '</span></h5>' +
+      '<div class="mb-meta">from ' + esc(m.from || '-') + ' · ' + esc(m.date || '-') + '</div>' +
+      (m.snippet ? '<div class="mb-snip">' + esc(m.snippet) + '</div>' : '') +
+      linkHtml + '</div>';
+  }).join('');
+}
+async function saveMailboxForm() {
+  const val = (id) => { const el = $('#' + id); return el ? el.value : ''; };
+  const body = {
+    email: val('mb-email').trim(),
+    provider: val('mb-provider'),
+    host: val('mb-host').trim(),
+    port: val('mb-port'),
+    user: val('mb-user').trim(),
+    password: val('mb-password'),
+    folder: val('mb-folder').trim() || 'INBOX',
+    note: val('mb-note').trim(),
+    use_for_forge: !!($('#mb-forge') && $('#mb-forge').checked),
+  };
+  if (!body.email || body.email.indexOf('@') < 1) {
+    toast('enter the account email first', 'warn');
+    const e = $('#mb-email');
+    if (e) e.focus();
+    return;
+  }
+  const btn = $('#mb-save');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/mailboxes', { method: 'POST', body: body });
+    if (S.state) S.state.mailboxes = res.mailboxes || S.state.mailboxes;
+    schedule('mailboxes'); schedule('status'); schedule('plan');
+    refreshState(false);
+    toast('mailbox saved: ' + body.email.toLowerCase(), 'ok');
+    setMailboxForm(null);
+  } catch (e) {
+    toast('save failed: ' + e.message, 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function deleteMailbox(email) {
+  try {
+    const res = await api('/api/mailboxes/delete', { method: 'POST', body: { email: email } });
+    if (S.state) S.state.mailboxes = res.mailboxes || S.state.mailboxes;
+    if (S.mbPreview && S.mbPreview.email === email) {
+      S.mbPreview = null;
+      const p = $('#mb-preview-panel');
+      if (p) p.classList.add('hidden');
+      const pv = $('#mb-preview');
+      if (pv) pv.innerHTML = '';
+      const pp = $('#mb-preview-pill');
+      if (pp) pp.textContent = '-';
+    }
+    if (S.mbEditing === email) setMailboxForm(null);
+    schedule('mailboxes'); schedule('status'); schedule('plan');
+    refreshState(false);
+    toast('mailbox removed: ' + email, 'ok');
+  } catch (e) {
+    toast('delete failed: ' + e.message, 'err');
+  }
+}
+async function requeueMailbox(email) {
+  try {
+    const res = await api('/api/mailboxes/requeue', { method: 'POST', body: { email: email } });
+    if (S.state) S.state.mailboxes = res.mailboxes || S.state.mailboxes;
+    schedule('mailboxes'); schedule('status'); schedule('plan');
+    refreshState(false);
+    toast('queued for forge again: ' + email, 'ok');
+  } catch (e) {
+    toast('requeue failed: ' + e.message, 'err');
+  }
+}
+async function fetchMailbox(email, btn) {
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'fetching...'; }
+  try {
+    const res = await api('/api/mailboxes/fetch', { method: 'POST', body: { email: email, limit: 12 } });
+    renderMailPreview(res);
+    if (res && res.ok === false) toast('fetch failed: ' + (res.error || 'unknown error'), 'err');
+    else toast('fetched ' + ((res.messages || []).length) + ' message(s) from ' + email, 'ok');
+  } catch (e) {
+    toast('fetch failed: ' + e.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old || 'Fetch'; }
+  }
+}
+function openReloginModal(email) {
+  const html = '<div class="hint-box" style="margin-bottom:12px">Logs <b>' + esc(email) + '</b> back in from a matching exit. If Discord answers ' +
+    'with a new-location challenge, the engine fetches the authorize mail from this registered inbox. ' +
+    'The password comes from output/accounts.jsonl unless you type one here.</div>' +
+    '<div class="mb-form" style="grid-template-columns:minmax(0,1fr) 90px">' +
+    '<div class="field"><label for="relogin-pw">discord password (optional)</label><input type="password" id="relogin-pw" placeholder="from accounts.jsonl" autocomplete="off"></div>' +
+    '<div class="field"><label for="relogin-workers">workers</label><input type="number" id="relogin-workers" min="1" max="16" value="1"></div>' +
+    '</div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn btn-primary" type="button" data-action="relogin-email-run" data-email="' + esc(email) + '">Start relogin</button></div>';
+  openModal('Relogin ' + email, html);
+}
+async function startReloginEmail(email, password, workers) {
+  if (busyStatus()) { toast('another task is already running', 'warn'); return; }
+  const body = { name: 'relogin', email: email, workers: clamp(Number(workers) || 4, 1, 64) };
+  if (password) body.password = password;
+  const preSeq = S.logSeq;
+  try {
+    await api('/api/tool', { method: 'POST', body: body });
+    S.status = 'tool';
+    S.activeTask = 'tool:relogin';
+    if (S.toolStartEventFor !== 'relogin') {
+      S.tool = { name: 'relogin', started_at: Date.now() / 1000, finished_at: null, rc: null, error: '' };
+      S.toolLogStartSeq = preSeq;
+      S.toolClearedSeq = preSeq;
+    }
+    schedule('status'); schedule('tools'); schedule('plan'); schedule('logs');
+    toast('relogin started: ' + email, 'info');
+    switchView('tools');
+  } catch (e) {
+    toast('relogin failed to start: ' + e.message, 'err');
+  }
+}
+function initEmailControls() {
+  const save = $('#mb-save');
+  if (save) save.addEventListener('click', saveMailboxForm);
+  const reset = $('#mb-reset');
+  if (reset) reset.addEventListener('click', () => setMailboxForm(null));
+  const prov = $('#mb-provider');
+  if (prov) prov.addEventListener('change', syncMailboxProviderFields);
+  const refresh = $('#mb-refresh');
+  if (refresh) refresh.addEventListener('click', async () => { await refreshState(true); loadMailboxes(); });
+  const pclose = $('#mb-preview-close');
+  if (pclose) pclose.addEventListener('click', () => {
+    const p = $('#mb-preview-panel');
+    if (p) p.classList.add('hidden');
+  });
+  const body = $('#mb-body');
+  if (body) body.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mb-act]');
+    if (!btn) return;
+    const act = btn.dataset.mbAct;
+    const email = btn.dataset.email || '';
+    if (act === 'fetch') fetchMailbox(email, btn);
+    else if (act === 'delete') deleteMailbox(email);
+    else if (act === 'requeue') requeueMailbox(email);
+    else if (act === 'relogin') openReloginModal(email);
+    else if (act === 'edit') {
+      const item = mailboxItems().find((m) => String(m.email) === email);
+      if (item) {
+        setMailboxForm(item);
+        window.scrollTo(0, 0);
+        const em = $('#mb-email');
+        if (em) em.focus();
+      }
+    }
+  });
+  const form = $('#mb-form');
+  if (form) form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); saveMailboxForm(); }
+  });
+  syncMailboxProviderFields();
+}
+
 /* ================= tools ================= */
 const TOOLS = [
   { name: 'check', title: 'Check valid.txt', desc: 'Re-verify every token in output/valid.txt. Dead or locked ones are moved to their buckets.', workers: true },
   { name: 'recover', title: 'Recover locked.txt', desc: 'Re-check output/locked.txt. Tokens that now work move to valid.txt.', workers: true },
   { name: 'relogin', title: 'Relogin invalid.txt', desc: 'Log back into dead accounts using their stored email and profile. Live ones move to valid.txt.', workers: true },
+  { name: 'mail', title: 'Fetch mailbox mail', desc: 'Read recent mail + Discord login links from a mailbox registered in the Emails tab.', email: true },
   { name: 'join', title: 'Join invite', desc: 'Make every token in output/valid.txt join a Discord server invite.', workers: true, invite: true },
   { name: 'join-pending', title: 'Drain join queue', desc: 'Join aged accounts in input/join_queue.json whose delay has elapsed.', workers: true },
   { name: 'phone', title: 'Phone verify', desc: 'Run SMS verification for tokens that are waiting on phone verification.', workers: true },
@@ -1881,13 +2273,16 @@ function buildToolCards() {
   grid.innerHTML = TOOLS.map((t) => {
     const w = t.workers
       ? '<label for="tool-workers-' + t.name + '">workers</label><input type="number" id="tool-workers-' + t.name + '" min="1" max="64" value="4">'
-      : '<span class="dim" style="font-size:10.5px">uses the pool checker</span>';
+      : (t.email ? '' : '<span class="dim" style="font-size:10.5px">uses the pool checker</span>');
     const inv = t.invite
       ? '<div class="tool-args"><label for="tool-invite-join">invite</label><input type="text" id="tool-invite-join" placeholder="https://discord.gg/... or code" autocomplete="off"></div>'
       : '';
+    const em = t.email
+      ? '<div class="tool-args"><label for="tool-email-' + t.name + '">email</label><input type="text" id="tool-email-' + t.name + '" placeholder="registered@email.com" autocomplete="off"></div>'
+      : '';
     return '<div class="tool-card">' +
       '<h4><i></i>' + esc(t.title) + '</h4>' +
-      '<p>' + esc(t.desc) + '</p>' + inv +
+      '<p>' + esc(t.desc) + '</p>' + inv + em +
       '<div class="tool-args">' + w + '</div>' +
       '<button class="btn btn-sm run-tool" type="button" data-tool="' + t.name + '">Run</button>' +
       '</div>';
@@ -1963,6 +2358,12 @@ async function runTool(name) {
     const inv = (iEl && iEl.value.trim()) || '';
     if (!inv) { toast('paste an invite link or code first', 'warn'); if (iEl) iEl.focus(); return; }
     body.invite = inv;
+  }
+  if (name === 'mail') {
+    const eEl = $('#tool-email-mail');
+    const em = (eEl && eEl.value.trim()) || '';
+    if (!em) { toast('enter a registered mailbox email first', 'warn'); if (eEl) eEl.focus(); return; }
+    body.email = em;
   }
   const preSeq = S.logSeq;
   try {
@@ -2090,7 +2491,7 @@ async function stopForge() {
 }
 
 /* ================= navigation ================= */
-const VIEWS = ['forge', 'accounts', 'proxies', 'tools', 'config', 'logs'];
+const VIEWS = ['forge', 'accounts', 'emails', 'proxies', 'tools', 'config', 'logs'];
 function switchView(name) {
   if (!VIEWS.includes(name)) name = 'forge';
   S.view = name;
@@ -2098,6 +2499,7 @@ function switchView(name) {
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
   try { history.replaceState(null, '', '#' + name); } catch (_) {}
   if (name === 'accounts') loadHistory();
+  else if (name === 'emails') { schedule('mailboxes'); loadMailboxes(); }
   else if (name === 'proxies') schedule('proxies');
   else if (name === 'config') schedule('config');
   else if (name === 'tools') { schedule('tools'); schedule('logs'); }
@@ -2217,7 +2619,17 @@ function initMisc() {
       if (a === 'check-proxies') runTool('proxies');
       else if (a === 'goto-proxies') switchView('proxies');
       else if (a === 'goto-config') switchView('config');
+      else if (a === 'goto-emails') switchView('emails');
       else if (a === 'goto-forge') switchView('forge');
+      else if (a === 'relogin-email-run') {
+        const email = act.dataset.email || '';
+        const pwEl = $('#relogin-pw');
+        const wEl = $('#relogin-workers');
+        const password = pwEl ? pwEl.value : '';
+        const workers = wEl ? clamp(parseInt(wEl.value, 10) || 4, 1, 64) : 4;
+        closeModal();
+        startReloginEmail(email, password, workers);
+      }
       return;
     }
     const copyBtn = e.target.closest('.copy-btn');
@@ -2259,6 +2671,7 @@ async function boot() {
   initNav();
   initForgeControls();
   initHistoryControls();
+  initEmailControls();
   initLogControls();
   initMisc();
   startClock();
@@ -2268,7 +2681,7 @@ async function boot() {
   await refreshState(true);
   connectSSE();
   setInterval(watchdog, 1000);
-  ['status', 'run', 'plan', 'alerts', 'accounts', 'logs', 'tools', 'proxies', 'config', 'histTiles'].forEach(schedule);
+  ['status', 'run', 'plan', 'alerts', 'accounts', 'logs', 'tools', 'mailboxes', 'proxies', 'config', 'histTiles'].forEach(schedule);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
