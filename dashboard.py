@@ -206,6 +206,14 @@ def _health(cfg: dict[str, Any], problems: list[str], proxies: dict[str, Any],
                 "detail": f"{proxies.get('alive', 0)}/{proxies.get('sessions', 0)} exits alive; "
                           "dead exits are skipped at runtime.",
             })
+        if int(proxies.get("smited") or 0) > 0:
+            alerts.append({
+                "level": "warn",
+                "title": f"{proxies['smited']} exit(s) recently burned accounts",
+                "detail": ("These exits produced 40002-gated or suspended accounts and are ranked last "
+                           "for new registrations until STEALTH_SMITE_COOLDOWN expires. If every exit "
+                           "is smited, rotate in fresh IPs."),
+            })
     else:
         alerts.append({
             "level": "warn",
@@ -218,6 +226,20 @@ def _health(cfg: dict[str, Any], problems: list[str], proxies: dict[str, Any],
             "level": "info", "title": "Phone verification is ON",
             "detail": f"provider={cfg.get('PHONE_PROVIDER')} - gated tokens will try SMS verification.",
         })
+    if cfg.get("STEALTH", True) and not cfg.get("HUMANIZE", False):
+        try:
+            exit_cd = float(cfg.get("STEALTH_EXIT_COOLDOWN", 1) or 0)
+        except (TypeError, ValueError):
+            exit_cd = 1.0
+        if cfg.get("FAST_MODE") or exit_cd <= 0:
+            alerts.append({
+                "level": "warn",
+                "title": "Suspension risk: pacing is off",
+                "detail": ("FAST_MODE / HUMANIZE off with STEALTH_EXIT_COOLDOWN=0 means several "
+                           "accounts can be born on one exit within minutes and verify in seconds - "
+                           "Discord suspends these as TOS violations. Turn HUMANIZE on, set "
+                           "STEALTH_EXIT_COOLDOWN to 3600+ and STEALTH_JOIN_AGE_MIN/MAX above 0."),
+            })
     if isinstance(mailboxes, dict):
         pool_n = int(mailboxes.get("forge_pool") or 0)
         if pool_n > 0:

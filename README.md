@@ -19,7 +19,7 @@ start.bat -y 5       -> headless forge of 5 accounts (no UI)
   - Streaming log console (SSE `/api/events`, state polling fallback)
   - Accounts ledger with bucket filters, search, full-record modal
   - Proxy pool health, per-exit table, one-click proxy test
-  - **Emails tab**: register each account's email + inbox (IMAP host/app password, or built-in provider), fetch mail preview with Discord login links, flag emails as the custom forge pool, relogin a single account by email
+  - **Emails tab**: register each account's email + inbox (IMAP host/app password, or built-in provider), fetch mail preview tagged `login link` / `verify` / `suspended` (only real new-location mail counts as a login link), flag emails as the custom forge pool, relogin a single account by email
   - Maintenance tools: check / recover / relogin / mail / join / join-pending / phone / proxies
   - Config inspector (secrets masked), file stats, session logs + download
   - 6 themes: doom, blood, ice, violet, amber, daylight
@@ -73,8 +73,10 @@ Discord answers a login from a new exit with `400 ACCOUNT_LOGIN_VERIFICATION_EMA
    - `host`: e.g. `imap.gmail.com` (Gmail needs 2FA + an app password from `myaccount.google.com/apppasswords`, IMAP enabled)
    - `port`: `993` (IMAP SSL), `user`: usually the full email, `password`: the app password
    - optional `folder` (default `INBOX`) and `note`
-3. Press **Save mailbox**. Use **Fetch** on the row to preview recent mail and any `click.discord.com` login links (each message is tagged `login link` when it looks like a location mail).
-4. Press **Relogin** on the row (optional Discord password if it is not in `output/accounts.jsonl`), or run **Relogin invalid.txt** from Tools. The engine logs in with the recorded identity, polls the registered inbox for the new-location link, clicks it, and posts the fragment token to `/auth/authorize-ip`.
+3. Press **Save mailbox**. Use **Fetch** on the row to preview recent mail and any `click.discord.com` login links. Each message is classified as `login link` (new-location authorize mail), `verify`, or `suspended` (Discord TOS suspension notice); only the location mail is ever used to authorize a login.
+4. Press **Relogin** on the row (optional Discord password if it is not in `output/accounts.jsonl`), or run **Relogin invalid.txt** from Tools. The engine logs in with the recorded identity, polls the registered inbox for the new-location link, clicks it, and posts the fragment token to `/auth/authorize-ip`. If login fails and the registered inbox contains a Discord suspension mail, the account is marked `suspended` and moved out of the invalid queue; its birth exit is smited/benched so it stops producing new accounts. Dead 401 tokens found by **Check / Recover** smite their birth exit the same way.
+
+**Suspension warning**: the forge's speed profile (`FAST_MODE` + `HUMANIZE` off + `STEALTH_EXIT_COOLDOWN=0` + `STEALTH_JOIN_AGE_MIN/MAX=0` + immediate invite join) lets one exit birth several accounts within minutes and verify in seconds. Discord suspends these as TOS violations within ~1 minute of verification, and the gated tokens left behind are 40002-locked. For accounts that survive, turn `HUMANIZE` on, set `STEALTH_EXIT_COOLDOWN` to 3600+, `STEALTH_JOIN_AGE_MIN/MAX` above 0, and slow down `CONCURRENCY`. The dashboard shows a **Suspension risk: pacing is off** warning when the fast profile is active, and **exit(s) recently burned accounts** when exits are smited.
 
 Other provider choices (`auto`, `tempmail`, `tempmailio`, `mailcow`, `hotmail007`) read mail via the configured provider for that address (`auto` = use `MAIL_PROVIDER`). Flagging a mailbox **use for forge** queues it in the custom email pool: the forge claims those emails before generating temp inboxes, and the verification + location mail for them is fetched from the registered inbox. Used entries can be put back with **Requeue** (or deleted). Credentials live in `input/mailboxes.json` and the dashboard API never returns the password (only a `password_set` flag).
 
@@ -125,7 +127,7 @@ All endpoints are bound to `127.0.0.1` only.
 | POST | `/api/mailboxes` | add/update a mailbox: `{ "email", "provider", "host", "port", "user", "password", "folder", "note", "use_for_forge" }` (blank password keeps saved) |
 | POST | `/api/mailboxes/delete` | `{ "email": "..." }` remove a mailbox |
 | POST | `/api/mailboxes/requeue` | `{ "email": "..." }` put a used forge-pool mailbox back in the queue |
-| POST | `/api/mailboxes/fetch` | `{ "email": "...", "limit": 12 }` fetch + parse recent mail (links + `location` flag) |
+| POST | `/api/mailboxes/fetch` | `{ "email": "...", "limit": 12 }` fetch + parse recent mail (links + `location` flag + `kind`: `location` / `verify` / `suspend` / `other`) |
 | POST | `/api/tool` | `{ "name": "check\|recover\|relogin\|mail\|join\|join-pending\|phone\|proxies", "workers": N, "invite": "...", "email": "...", "password": "..." }` (`relogin` accepts optional `email`/`password`; `mail` needs `email`) |
 | GET | `/api/logs` | session log ring |
 

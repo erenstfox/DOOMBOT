@@ -453,6 +453,7 @@ table.data td.nowrap { white-space:nowrap; }
 .mb-mail { border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:var(--panel2); margin-bottom:8px; }
 .mb-mail:last-child { margin-bottom:0; }
 .mb-mail.loc { border-color:var(--border2); box-shadow:inset 3px 0 0 var(--accent); }
+.mb-mail.susp { border-color:color-mix(in srgb, var(--err) 55%, transparent); box-shadow:inset 3px 0 0 var(--err); }
 .mb-mail h5 { margin:0 0 4px; font-size:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .mb-mail .mb-meta { font-size:10px; color:var(--dim); margin-bottom:4px; }
 .mb-mail .mb-snip { font-size:11.3px; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -2094,8 +2095,13 @@ function renderMailPreview(res) {
       return safe ? '<a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">' + esc(safe) + '</a>'
                   : '<span class="dim wrap-any">' + esc(raw) + '</span>';
     }).join('') + '</div>' : '';
-    return '<div class="mb-mail' + (m.location ? ' loc' : '') + '">' +
-      '<h5>' + (m.location ? '<span class="pill p-valid">login link</span>' : '') +
+    const kind = m.kind || (m.location ? 'location' : 'other');
+    const cls = kind === 'location' ? ' loc' : (kind === 'suspend' ? ' susp' : '');
+    const badge = kind === 'location' ? '<span class="pill p-valid">login link</span>'
+      : kind === 'suspend' ? '<span class="pill p-invalid">suspended</span>'
+      : kind === 'verify' ? '<span class="pill p-info">verify</span>' : '';
+    return '<div class="mb-mail' + cls + '">' +
+      '<h5>' + badge +
       '<span>' + esc(m.subject || '(no subject)') + '</span></h5>' +
       '<div class="mb-meta">from ' + esc(m.from || '-') + ' · ' + esc(m.date || '-') + '</div>' +
       (m.snippet ? '<div class="mb-snip">' + esc(m.snippet) + '</div>' : '') +

@@ -1238,6 +1238,39 @@ class ProxyPool:
         if reason:
             dbg(f"stealth: exit smited ({reason})", "-")
 
+    def resolve_masked(self, masked: Optional[str]) -> Optional[str]:
+        """Map a masked proxy label (socks5://host:port) from accounts.jsonl to a pool exit."""
+        if not masked or masked == "-":
+            return None
+        label = str(masked).strip().lower()
+        bare = label.split("://", 1)[-1]
+        with self.lock:
+            for p in self.raw:
+                if _mask_proxy(p).lower() == label:
+                    return p
+            for p in self.raw:
+                tail = p.rsplit("@", 1)[-1].strip().lower()
+                if tail == bare or tail == label:
+                    return p
+        return None
+
+    def smite_masked(self, masked: Optional[str], reason: str = "") -> bool:
+        """Smite + bench the pool exit that birthed an account later found dead/suspended.
+
+        Token checks and relogin only see the masked proxy label stored in
+        accounts.jsonl, so resolve it back to a live pool line first.
+        """
+        resolved = self.resolve_masked(masked)
+        if not resolved:
+            return False
+        self.mark_smite(resolved, reason)
+        try:
+            seconds = float(CFG.get("BURNED_PROXY_COOLDOWN", 3600) or 3600)
+        except (TypeError, ValueError):
+            seconds = 3600.0
+        self.cooldown(resolved, seconds)
+        return True
+
     def exit_smite_seconds(self, proxy: Optional[str], now: Optional[float] = None) -> float:
         """Remaining seconds this exit stays deprioritized after burning an account."""
         if not proxy:
@@ -3154,6 +3187,92 @@ def parse_raw_mail(raw: Any, limit: int = 8000) -> dict[str, Any]:
     }
 
 
+# Mail classification.  Discord's verification and suspension notices also carry
+# click.discord.com tracking links, so "has a click link" alone is not a location mail.
+# Lists cover the common localized templates (subject/body) and English template bits
+# that Discord keeps untranslated ("Trust and Safety", "Verify Email").
+_MAIL_SUSPEND_TERMS = (
+    "account suspended", "account has been suspended", "account was suspended",
+    "suspended your account", "suspended due to", "suspension of your account",
+    "account has been disabled", "account disabled", "account terminated",
+    "violation of our terms", "violation of terms", "violated our terms",
+    "terms of service violation", "community guidelines violation",
+    "trust and safety", "anti-abuse", "platform abuse", "spam and/or abuse",
+    "cuenta suspendida", "cuenta ha sido suspendida", "suspendimos tu cuenta",
+    "conta suspensa", "conta foi suspensa", "suspendemos sua conta",
+    "аккаунт заблокирован", "учетная запись заблокирована", "приостановлен",
+    "нарушение условий", "tài khoản bị đình chỉ", "tài khoản của bạn đã bị đình chỉ",
+    "đình chỉ tài khoản", "akun ditangguhkan", "akun anda telah ditangguhkan",
+    "penangguhan akun", "konto zostało zawieszone", "zawiesiliśmy twoje konto",
+    "zawieszono konto", "paskyra sustabdyta", "paskyra buvo sustabdyta",
+    "sustabdėme jūsų paskyrą", "account is opgeschort", "account werd geschorst",
+    "je account is geschorst", "konto wurde gesperrt", "konto gesperrt",
+    "compte suspendu", "compte a été suspendu", "hesabınız askıya alındı",
+    "hesap askıya alındı", "تم تعليق حسابك", "تعليق حسابك", "खाता निलंबित",
+    "आपका खाता निलंबित", "アカウントが停止", "アカウントを停止", "계정이 정지",
+    "계정이 일시 정지", "账号已被停用", "账号已被封禁", "账户已被暂停",
+    "บัญชีถูกระงับ", "ระงับการใช้งาน",
+)
+_MAIL_VERIFY_TERMS = (
+    "verify email", "verify your email", "verify your e-mail", "verify email address",
+    "confirm your email", "confirm your e-mail", "confirm email address",
+    "thanks for registering", "thank you for registering", "email verification",
+    "verification email", "activate your account",
+    "ยืนยันที่อยู่อีเมล", "ยืนยันอีเมล",
+    "verifica tu correo", "confirma tu correo", "gracias por registrarte",
+    "verifique seu e-mail", "confirme seu e-mail", "obrigado por se registrar",
+    "подтвердите свою электронную почту", "подтвердите email", "спасибо за регистрацию",
+    "xác minh địa chỉ email", "xác minh email", "cảm ơn bạn đã đăng ký",
+    "verifikasi alamat email", "verifikasi email", "terima kasih telah mendaftar",
+    "zweryfikuj swój adres e-mail", "zweryfikuj e-mail", "dziękujemy za rejestrację",
+    "patvirtinkite savo el. pašto", "patvirtinkite el. paštą",
+    "verifieer je e-mailadres", "bevestig je e-mailadres",
+    "bestätige deine e-mail-adresse", "bestätigen sie ihre e-mail-adresse",
+    "vérifiez votre adresse e-mail", "confirmez votre adresse e-mail",
+    "メールアドレスを確認", "メールアドレスの確認", "이메일 주소를 인증",
+    "이메일 주소 확인", "验证您的电子邮件地址", "验证你的邮箱地址",
+)
+_MAIL_LOCATION_TERMS = (
+    "login location", "new login", "new-location", "new location", "unrecognized login",
+    "verify your login", "authorize this login", "suspicious login", "new sign-in",
+    "new sign in", "новое местоположение", "новый вход", "нового входа",
+    "nueva ubicación", "nuevo inicio de sesión", "novo local", "novo login",
+    "nova localização", "novo início de sessão", "vị trí mới", "đăng nhập mới",
+    "lokasi baru", "login baru", "nowej lokalizacji", "nowa lokalizacja",
+    "nowego logowania", "naują vietą", "nauja vieta", "naujo prisijungimo",
+    "nieuwe locatie", "nieuwe inlog", "nieuwe aanmelding", "neuen ort", "neuer ort",
+    "neue anmeldung", "neuen standort", "nouvel emplacement", "nouvelle connexion",
+    "yeni konum", "yeni giriş", "新しい場所", "新しいログイン", "새로운 위치",
+    "새 위치", "새 로그인", "新位置", "新地点", "新登录", "สถานที่ใหม่",
+    "ตำแหน่งที่ตั้งใหม่",
+)
+_IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+
+
+def mail_kind(item: dict[str, Any]) -> str:
+    """Classify a mail item: 'suspend' | 'verify' | 'location' | 'other'."""
+    if not isinstance(item, dict):
+        return "other"
+    subject = str(item.get("subject") or "")
+    body = " ".join(str(item.get(k) or "") for k in ("text", "snippet"))
+    html_text = _strip_html(str(item.get("html") or ""))
+    blob = f"{subject}\n{body}\n{html_text}".lower()
+    links = [str(u).lower() for u in (item.get("links") or [])]
+    has_click = "click.discord.com" in blob or any("click.discord.com" in u for u in links)
+    has_discord = has_click or "discord" in blob or any("discord" in u for u in links)
+    if any(t in blob for t in _MAIL_SUSPEND_TERMS):
+        return "suspend"
+    if any(t in blob for t in _MAIL_VERIFY_TERMS):
+        return "verify"
+    if any(t in blob for t in _MAIL_LOCATION_TERMS) and has_discord:
+        return "location"
+    if has_click and _IPV4_RE.search(blob):
+        # localized location template that matched none of the words above: it is
+        # the only Discord mail carrying the login IP plus a click link
+        return "location"
+    return "other"
+
+
 def _mail_item_from_blob(blob: Any) -> dict[str, Any]:
     item: Any = blob
     if isinstance(blob, (str, bytes, bytearray)):
@@ -3172,23 +3291,26 @@ def _mail_item_from_blob(blob: Any) -> dict[str, Any]:
     links = [str(u) for u in links if isinstance(u, str) and u]
     discord = [u for u in links if "discord" in u.lower()]
     ordered = list(dict.fromkeys(discord + links))
+    subject = str(item.get("subject") or "")
+    sender = str(item.get("from") or item.get("sender") or "")
+    date = str(item.get("date") or item.get("created_at") or "")
+    snippet = str(item.get("snippet") or re.sub(r"\s+", " ", plain))
+    kind = mail_kind({"subject": subject, "from": sender, "text": text, "html": html_text,
+                      "snippet": snippet, "links": ordered})
     return {
-        "subject": str(item.get("subject") or ""),
-        "from": str(item.get("from") or item.get("sender") or ""),
-        "date": str(item.get("date") or item.get("created_at") or ""),
-        "snippet": str(item.get("snippet") or re.sub(r"\s+", " ", plain))[:280],
+        "subject": subject,
+        "from": sender,
+        "date": date,
+        "snippet": snippet[:280],
         "links": ordered[:8],
         "text": text[:1500], "html": html_text[:1500],
+        "kind": kind,
     }
 
 
 def mail_is_location(item: dict[str, Any]) -> bool:
-    """Heuristic: does this message look like a Discord login-location / click link mail?"""
-    blob = " ".join(str(item.get(k) or "") for k in ("subject", "text", "snippet")).lower()
-    if any(tok in blob for tok in ("login location", "new login", "new-location", "authorize this",
-                                   "unrecognized login", "verify your login")):
-        return True
-    return any("click.discord.com" in str(u).lower() for u in (item.get("links") or []))
+    """True only for a Discord new-login-location mail (verify/suspend mail excluded)."""
+    return mail_kind(item) == "location"
 
 
 def _imap_pull(host: str, port: int, user: str, password: str, folder: str = "INBOX",
@@ -3373,7 +3495,15 @@ def show_mailbox(email: str) -> int:
         sys.stdout.flush()
         return 0
     for item in res["messages"]:
-        flag = f"{CYAN}[login link]{RESET} " if item.get("location") else ""
+        kind = str(item.get("kind") or ("location" if item.get("location") else "other"))
+        if item.get("location") or kind == "location":
+            flag = f"{CYAN}[login link]{RESET} "
+        elif kind == "suspend":
+            flag = f"{RED}[suspended]{RESET} "
+        elif kind == "verify":
+            flag = f"{GREY}[verify]{RESET} "
+        else:
+            flag = ""
         sys.stdout.write(f"  {flag}{BOLD}{item.get('subject') or '(no subject)'}{RESET}\n")
         sys.stdout.write(f"    {GREY}from {item.get('from') or '-'} · {item.get('date') or '-'}{RESET}\n")
         if item.get("snippet"):
@@ -3383,6 +3513,23 @@ def show_mailbox(email: str) -> int:
     sys.stdout.write("\n")
     sys.stdout.flush()
     return 0
+
+
+def suspension_mail_seen(email: str, limit: int = 6) -> bool:
+    """True when the registered mailbox for email holds a Discord suspension notice."""
+    key = str(email or "").strip().lower()
+    if not key or custom_mailbox_for(key) is None:
+        return False
+    try:
+        res = mailbox_messages(key, limit)
+    except Exception:
+        return False
+    if not isinstance(res, dict) or not res.get("ok"):
+        return False
+    for item in res.get("messages") or []:
+        if isinstance(item, dict) and str(item.get("kind") or "") == "suspend":
+            return True
+    return False
 
 
 PROVIDER_CLASSES = {"tempmail": TempMailProvider, "tempmailio": TempMailIOProvider,
@@ -4975,6 +5122,17 @@ class Account:
         except Exception:
             pass
 
+    def _burn_exit(self, reason: str = "") -> None:
+        """Account died right after creation: bench the exit and mark it smited."""
+        self.proxy_ok = False
+        bench = getattr(self.proxies, "cooldown", None)
+        if callable(bench):
+            try:
+                bench(self.proxy, float(CFG.get("BURNED_PROXY_COOLDOWN", 3600) or 3600))
+            except Exception:
+                pass
+        self._note_smite(reason)
+
     @staticmethod
     def _clear_captcha(payload: dict[str, Any]) -> None:
         for key in ("captcha_key", "captcha_rqtoken", "captcha_service", "captcha_rqdata"):
@@ -5900,14 +6058,16 @@ class Account:
             every: list[str] = []
             for mid, blob in self.provider_fetch():
                 try:
-                    item = json.loads(blob)
-                except (TypeError, ValueError):
-                    item = {"text": blob}
-                text = str(item.get("text") or "")
-                if not text:
-                    text = str(item.get("html") or blob).replace("&amp;", "&")
+                    item = _mail_item_from_blob(blob)
+                except Exception:
+                    item = {"kind": "other", "text": str(blob or ""), "html": "", "links": []}
+                if str(item.get("kind") or "other") in ("suspend", "verify"):
+                    # suspension / verification mail carry click.discord.com links too but
+                    # neither authorizes a new IP (reset link / verify token)
+                    continue
+                text = " ".join(str(item.get(k) or "") for k in ("text", "html"))
                 for match in re.finditer(r"https://click\.discord\.com/[^\s\"'<>\\]+", text):
-                    url = match.group(0).rstrip(")")
+                    url = match.group(0).replace("&amp;", "&").rstrip(")")
                     if url not in every:
                         every.append(url)
                     if mid not in prior and url not in fresh:
@@ -6763,11 +6923,7 @@ class Account:
                 elif status == "invalid":
                     # verified, then Discord disabled the account during warmup:
                     # the exit IP got the account killed, so bench it for a while
-                    self.proxy_ok = False
-                    bench = getattr(self.proxies, "cooldown", None)
-                    if callable(bench):
-                        bench(self.proxy, float(CFG.get("BURNED_PROXY_COOLDOWN", 3600) or 3600))
-                    self._note_smite("disabled_after_verify")
+                    self._burn_exit("disabled_after_verify")
                     self.note = "disabled right after verify; exit cooled down"
                     warn("account disabled right after verify, benching exit", self.tag)
             if status == "locked":
@@ -6822,7 +6978,7 @@ class Account:
                             self.discord_id = str(me.get("id") or self.discord_id)
                         elif status == "invalid":
                             self.note = "token invalid right after phone verify"
-                            self.proxy_ok = False
+                            self._burn_exit("dead_after_phone")
                             warn("token invalid right after phone verify, benching exit", self.tag)
                             self.finish(out, "invalid", token, stage="done:invalid@phone")
                             return
@@ -6879,10 +7035,7 @@ class Account:
                             detail = describe_response(jdetail) or "401"
                             self.joined = f"join invalid: {detail}"[:160]
                             self.note = "token invalid at invite join: " + detail[:140]
-                            self.proxy_ok = False
-                            bench = getattr(self.proxies, "cooldown", None)
-                            if callable(bench):
-                                bench(self.proxy, float(CFG.get("BURNED_PROXY_COOLDOWN", 3600) or 3600))
+                            self._burn_exit("dead_at_join")
                             warn("token invalid at invite join, benching exit", self.tag)
                             self.finish(out, "invalid", token, stage="done:invalid@join")
                             return
@@ -7396,6 +7549,7 @@ def recheck_accounts(source_key: str = "valid", workers: int = 4) -> int:
 
     def handle(line: str) -> None:
         email, password, token = parse_account_line(line)
+        rec: Optional[dict[str, Any]] = None
         if not token:
             if src_key == "locked":
                 with lock:
@@ -7427,6 +7581,15 @@ def recheck_accounts(source_key: str = "valid", workers: int = 4) -> int:
             finally:
                 if proxies:
                     proxies.release(proxy, ok=(status != "error"))
+        if status == "invalid" and proxies and rec and CFG.get("STEALTH", True):
+            # dead 401 on an account born on this exit: Discord disabled/suspended it,
+            # so bench + smite the birth exit even though the forge run is long over
+            smite_fn = getattr(proxies, "smite_masked", None)
+            if callable(smite_fn):
+                try:
+                    smite_fn(str(rec.get("proxy") or ""), "dead 401 (suspended?)")
+                except Exception:
+                    pass
         with lock:
             results[status] = results.get(status, 0) + 1
             if status == "error" or status == src_key:
@@ -7556,6 +7719,7 @@ def relogin_accounts(workers: int = 3, email: str = "", password: str = "") -> i
         if rec.get("username"):
             acc.username = str(rec["username"])
         status = "error"
+        suspended = False
         try:
             if CFG.get("WARMUP_REGISTER", True):
                 acc.warmup()
@@ -7586,19 +7750,36 @@ def relogin_accounts(workers: int = 3, email: str = "", password: str = "") -> i
                     with lock:
                         moved.add(email.lower())
                 else:
-                    acc.note = acc.note or "fresh token invalid"
+                    suspended = suspension_mail_seen(email)
+                    if suspended:
+                        acc.note = "suspended: Discord suspension mail received"
+                    else:
+                        acc.note = acc.note or "fresh token invalid"
             elif state == "locked":
-                status = "locked"
-                acc.note = acc.note or "account locked/disabled"
-                acc.finish(out, "locked", "", stage="relogin:locked")
-                with lock:
-                    moved.add(email.lower())
+                if suspension_mail_seen(email):
+                    # suspended accounts are dead, not phone-gated: drop from invalid queue
+                    suspended = True
+                    status = "invalid"
+                    acc.note = "suspended: Discord suspension mail received"
+                    acc.finish(out, "invalid", _old_token, stage="relogin:suspended")
+                    with lock:
+                        moved.add(email.lower())
+                else:
+                    status = "locked"
+                    acc.note = acc.note or "account locked/disabled"
+                    acc.finish(out, "locked", "", stage="relogin:locked")
+                    with lock:
+                        moved.add(email.lower())
             elif state == "error":
                 status = "error"
                 acc.note = acc.note or "login inconclusive (network/captcha/location); left in invalid.txt"
             else:
                 status = "invalid"
-                acc.note = acc.note or f"login {state}"
+                if suspension_mail_seen(email):
+                    suspended = True
+                    acc.note = "suspended: Discord suspension mail received"
+                else:
+                    acc.note = acc.note or f"login {state}"
         except Exception:
             status = "error"
             line = traceback.format_exc(limit=2).strip().splitlines()[-1]
@@ -7606,6 +7787,14 @@ def relogin_accounts(workers: int = 3, email: str = "", password: str = "") -> i
         finally:
             if proxies:
                 proxies.release(proxy, ok=(status != "error"))
+        if status == "invalid" and proxies and CFG.get("STEALTH", True):
+            smite_fn = getattr(proxies, "smite_masked", None)
+            if callable(smite_fn):
+                try:
+                    smite_fn(str(rec.get("proxy") or ""),
+                             "suspended mail" if suspended else "dead 401")
+                except Exception:
+                    pass
         with lock:
             results[status if status in results else "error"] += 1
         if status == "valid":
